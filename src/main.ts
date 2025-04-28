@@ -19,7 +19,7 @@ type Trip = {
 };
 
 // --- Configuration ---
-mapboxgl.accessToken = 'pk.eyJ1Ijoic2FtYWs5NyIsImEiOiJjbTl2anVmeTQwa2FpMnNzZWV1bXR2MjUzIn0.pEif7DST9_NQscf8Q3LZ5A'; // <-- Replace with your token!
+mapboxgl.accessToken = 'Mapbox Access Token'; // <-- Replace with your token!
 
 const mapContainerId = 'map';
 
