@@ -38,6 +38,9 @@ const initialZoom = 13; // Zoom out slightly to see trips
 const initialPitch = 45; // Adjust pitch
 const initialBearing = 0;
 
+// WebSocket Configuration
+const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Replace with your WebSocket server URL
+
 // --- Initialize MapUtils Start Point ---
 // Must be done after initialCoords are defined
 MapUtils.initializeStartPoint(initialCoords.lng, initialCoords.lat);
@@ -86,156 +89,265 @@ let scene: THREE.Scene;
 let camera: THREE.Camera;
 let renderer: THREE.WebGLRenderer;
 let windowSize = { width: window.innerWidth, height: window.innerHeight }; // Store window size
-const animatedParticles: any[] = []; // Array to hold animation data
-let lastUpdateTime = 0; // <-- Define here
+const tripObjects = new Map<string | number, TripObject>(); // Holds 3D objects for each trip
+const currentTripsData = new Map<string | number, Trip>(); // Holds the latest data for each trip
+let lastUpdateTime = 0;
+let webSocket: WebSocket | null = null;
+
+// Type for storing 3D objects related to a trip
+type TripObject = {
+    baseLine: Line2;
+    particleLine?: Line2;
+    particleData?: AnimatedParticleData;
+};
+
+// Type for animation data (subset of what was in animatedParticles)
+type AnimatedParticleData = {
+    curve: THREE.QuadraticBezierCurve3;
+    material: LineMaterial; // Particle material for resolution updates
+    geometry: LineGeometry; // Particle geometry for position updates
+    line: Line2; // The particle line itself
+    progress: number;
+    particleLengthOnCurve: number;
+};
 
 // --- Animation Configuration ---
 const animationSpeedFactor = 0.0001; // Adjust to make faster/slower
 
 // --- Drawing Logic ---
-function drawTrips(trips: Trip[]) {
-    console.log("Drawing trips:", trips);
+function removeTripFromMap(tripId: string | number) {
+    const existingObjects = tripObjects.get(tripId);
+    if (existingObjects) {
+        // Remove base line
+        scene.remove(existingObjects.baseLine);
+        existingObjects.baseLine.geometry.dispose();
+        (existingObjects.baseLine.material as LineMaterial).dispose();
+
+        // Remove particle line if it exists
+        if (existingObjects.particleLine) {
+            scene.remove(existingObjects.particleLine);
+            existingObjects.particleLine.geometry.dispose();
+            (existingObjects.particleLine.material as LineMaterial).dispose();
+        }
+        tripObjects.delete(tripId);
+        currentTripsData.delete(tripId);
+        console.log(`Removed trip ${tripId} from map.`);
+    }
+}
+
+function addOrUpdateTripOnMap(trip: Trip) {
+    console.log(`Adding/Updating trip: ${trip.id}`, trip);
+
+    // Remove existing trip visuals if updating
+    if (tripObjects.has(trip.id)) {
+        removeTripFromMap(trip.id);
+    }
+
     const defaultColor = 0x007bff;
-    const defaultThickness = 1; // Default pixels
+    const defaultThickness = 1;
     const defaultParticleColor = 0xffffff;
     const defaultParticleThickness = 2;
     const particleSegmentLength = 50; // Length of the moving particle line in world units (meters)
 
-    trips.forEach(trip => {
-        try {
-            // Use the new MapUtils function
-            const start = MapUtils.getPositionFromWgs(trip.origin.lng, trip.origin.lat);
-            const end = MapUtils.getPositionFromWgs(trip.destination.lng, trip.destination.lat);
-            // console.log(`Trip ${trip.id}: Start:`, start, "End:", end); // Keep commented for less noise
+    try {
+        const start = MapUtils.getPositionFromWgs(trip.origin.lng, trip.origin.lat);
+        const end = MapUtils.getPositionFromWgs(trip.destination.lng, trip.destination.lat);
 
-            const distance = start.distanceTo(end);
-            if (distance < 1) { // Avoid issues with zero-length lines
-                console.warn(`Skipping trip ${trip.id} due to zero distance.`);
-                return;
-            }
-            const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
-            const curveHeight = distance * 0.5;
-            const controlPoint = mid.clone();
-            controlPoint.z = curveHeight;
+        const distance = start.distanceTo(end);
+        if (distance < 1) {
+            console.warn(`Skipping trip ${trip.id} due to zero distance.`);
+            return;
+        }
+        const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+        const curveHeight = distance * 0.5;
+        const controlPoint = mid.clone();
+        controlPoint.z = curveHeight;
 
-            const curve = new THREE.QuadraticBezierCurve3(start, controlPoint, end);
+        const curve = new THREE.QuadraticBezierCurve3(start, controlPoint, end);
+        const points = curve.getPoints(64);
+        if (!points || points.length < 2) {
+            console.warn(`Skipping trip ${trip.id} due to insufficient points from curve.`);
+            return;
+        }
+        const positions = points.flatMap(p => [p.x, p.y, p.z]);
 
-            // --- Base Line (Fat Line) ---
-            const points = curve.getPoints(64); // Use enough points for smoothness
-            if (!points || points.length < 2) { // Check if points are valid
-                console.warn(`Skipping trip ${trip.id} due to insufficient points from curve.`);
-                return; // Skip this trip
-            }
-            const positions = points.flatMap(p => [p.x, p.y, p.z]); // Flatten points
+        // --- Base Line (Fat Line) ---
+        const baseLineGeometry = new LineGeometry();
+        baseLineGeometry.setPositions(positions);
+        const baseLineMaterial = new LineMaterial({
+            color: trip.color || defaultColor,
+            linewidth: trip.thickness || defaultThickness,
+            resolution: new THREE.Vector2(windowSize.width, windowSize.height),
+            dashed: false,
+            opacity: 0.8,
+            transparent: true,
+        });
+        const baseLine = new Line2(baseLineGeometry, baseLineMaterial);
+        baseLine.computeLineDistances();
+        baseLine.scale.set(1, 1, 1);
+        scene.add(baseLine);
 
-            const lineGeometry = new LineGeometry();
-            lineGeometry.setPositions(positions); // Now positions should be valid
+        let particleLine: Line2 | undefined = undefined;
+        let particleData: AnimatedParticleData | undefined = undefined;
 
-            const lineMaterial = new LineMaterial({
-                color: trip.color || defaultColor,
-                linewidth: trip.thickness || defaultThickness, // in world units (pixels)
-                resolution: new THREE.Vector2(windowSize.width, windowSize.height), // Set resolution
+        // --- Animated Particle (if enabled) ---
+        if (trip.animate) {
+            const particleGeometry = new LineGeometry();
+            const initialParticlePositions = [0, 0, 0, 0, 0, 0]; // Placeholder
+            particleGeometry.setPositions(initialParticlePositions);
+
+            const particleMaterial = new LineMaterial({
+                color: trip.particleColor || defaultParticleColor,
+                linewidth: trip.particleThickness || defaultParticleThickness,
+                resolution: new THREE.Vector2(windowSize.width, windowSize.height),
                 dashed: false,
-                opacity: 0.8,
+                opacity: 1,
                 transparent: true,
             });
 
-            const baseLine = new Line2(lineGeometry, lineMaterial);
-            baseLine.computeLineDistances(); // Important for LineMaterial
-            baseLine.scale.set(1, 1, 1); // Ensure scale is correct
-            scene.add(baseLine);
+            particleLine = new Line2(particleGeometry, particleMaterial);
+            particleLine.computeLineDistances();
+            particleLine.scale.set(1, 1, 1);
+            scene.add(particleLine);
 
-            // --- Animated Particle (if enabled) ---
-            if (trip.animate) {
-                // Create geometry for a short line segment
-                const particleGeometry = new LineGeometry(); // We'll update positions dynamically
-
-                // *** ADD INITIAL POSITIONS ***
-                // Add placeholder positions (e.g., two points at the origin) before creating the material/line
-                const initialParticlePositions = [0, 0, 0, 0, 0, 0];
-                particleGeometry.setPositions(initialParticlePositions);
-                // *** END ADDITION ***
-
-                const particleMaterial = new LineMaterial({ // Now geometry has positions when material/line are created
-                    color: trip.particleColor || defaultParticleColor,
-                    linewidth: trip.particleThickness || defaultParticleThickness,
-                    resolution: new THREE.Vector2(windowSize.width, windowSize.height),
-                    dashed: false,
-                    opacity: 1,
-                    transparent: true,
-                });
-
-                const particleLine = new Line2(particleGeometry, particleMaterial);
-                particleLine.computeLineDistances(); // This should now work
-                particleLine.scale.set(1, 1, 1);
-                scene.add(particleLine);
-
-                // Store data needed for animation
-                animatedParticles.push({
-                    id: trip.id,
-                    curve: curve,
-                    line: particleLine,
-                    geometry: particleGeometry,
-                    material: particleMaterial, // Store material to update resolution
-                    progress: 0, // Animation progress (0 to 1)
-                    particleLengthOnCurve: particleSegmentLength / curve.getLength(), // Length as fraction of curve
-                });
-            }
-
-        } catch (error) {
-            console.error(`Error processing trip ${trip.id}:`, error);
+            particleData = {
+                curve: curve,
+                material: particleMaterial,
+                geometry: particleGeometry,
+                line: particleLine,
+                progress: 0,
+                particleLengthOnCurve: particleSegmentLength / curve.getLength(),
+            };
         }
-    });
-    console.log("Finished drawing trips. Particles to animate:", animatedParticles.length);
+
+        // Store the 3D objects and current trip data
+        tripObjects.set(trip.id, { baseLine, particleLine, particleData });
+        currentTripsData.set(trip.id, trip);
+
+        console.log(`Successfully added/updated trip ${trip.id}. Total trips: ${tripObjects.size}`);
+
+    } catch (error) {
+        console.error(`Error processing trip ${trip.id}:`, error);
+    }
 }
 
 // --- Animation Logic ---
 function updateAnimatedParticles(deltaTime: number) {
-    if (animatedParticles.length === 0) return;
+    if (tripObjects.size === 0) return;
 
-    animatedParticles.forEach(p => {
-        // Update progress (looping animation)
-        p.progress += animationSpeedFactor * deltaTime; // Adjust speed as needed
-        if (p.progress > 1) {
-            p.progress = 0; // Loop back to start
+    tripObjects.forEach((tripObj, tripId) => {
+        if (tripObj.particleData && tripObj.particleLine) {
+            const pData = tripObj.particleData;
+
+            pData.progress += animationSpeedFactor * deltaTime;
+            if (pData.progress > 1) {
+                pData.progress = 0;
+            }
+
+            const segmentStartProgress = pData.progress;
+            const segmentEndProgress = Math.min(pData.progress + pData.particleLengthOnCurve, 1);
+
+            const startPoint = pData.curve.getPointAt(segmentStartProgress);
+            const endPoint = pData.curve.getPointAt(segmentEndProgress);
+
+            if (startPoint && endPoint) { // Ensure points are valid
+                pData.geometry.setPositions([startPoint.x, startPoint.y, startPoint.z, endPoint.x, endPoint.y, endPoint.z]);
+                // pData.geometry.attributes.position.needsUpdate = true; // Handled by setPositions for LineGeometry
+                pData.line.computeLineDistances(); // Recompute for the segment
+            } else {
+                console.warn(`Trip ${tripId}: Could not get points for animation update.`);
+            }
         }
-
-        // Calculate start and end points of the particle segment on the curve
-        const segmentStartProgress = p.progress;
-        const segmentEndProgress = Math.min(p.progress + p.particleLengthOnCurve, 1); // Don't exceed 1
-
-        const startPoint = p.curve.getPointAt(segmentStartProgress);
-        const endPoint = p.curve.getPointAt(segmentEndProgress);
-
-        // Update the particle's LineGeometry positions
-        p.geometry.setPositions([startPoint.x, startPoint.y, startPoint.z, endPoint.x, endPoint.y, endPoint.z]);
-        p.geometry.attributes.position.needsUpdate = true; // Important!
-        p.line.computeLineDistances(); // Recompute distances for the segment
     });
 }
 
 // --- Window Resize Handling ---
 function onWindowResize() {
     windowSize = { width: window.innerWidth, height: window.innerHeight };
-    if (camera instanceof THREE.PerspectiveCamera) { // Check if it's PerspectiveCamera before accessing aspect
+    if (camera instanceof THREE.PerspectiveCamera) {
         camera.aspect = windowSize.width / windowSize.height;
         camera.updateProjectionMatrix();
     }
     renderer.setSize(windowSize.width, windowSize.height);
-    // Update resolution for all LineMaterials
-    scene.traverse((object) => {
-        if (object instanceof Line2 && object.material instanceof LineMaterial) {
-            object.material.resolution.set(windowSize.width, windowSize.height);
-        }
-    });
-    animatedParticles.forEach(p => {
-        if (p.material instanceof LineMaterial) {
-            p.material.resolution.set(windowSize.width, windowSize.height);
-        }
-    });
 
+    // Update resolution for all LineMaterials in tripObjects
+    tripObjects.forEach(tripObj => {
+        if (tripObj.baseLine && tripObj.baseLine.material instanceof LineMaterial) {
+            tripObj.baseLine.material.resolution.set(windowSize.width, windowSize.height);
+        }
+        if (tripObj.particleData && tripObj.particleData.material instanceof LineMaterial) {
+            tripObj.particleData.material.resolution.set(windowSize.width, windowSize.height);
+        }
+    });
 }
-window.addEventListener('resize', onWindowResize); // Add resize listener
+window.addEventListener('resize', onWindowResize);
+
+// --- WebSocket Logic ---
+function connectWebSocket() {
+    if (webSocket && webSocket.readyState === WebSocket.OPEN) {
+        console.log("WebSocket already connected.");
+        return;
+    }
+
+    console.log(`Attempting to connect to WebSocket: ${WEB_SOCKET_URL}`);
+    webSocket = new WebSocket(WEB_SOCKET_URL);
+
+    webSocket.onopen = () => {
+        console.log('WebSocket connection established.');
+        // Optionally send an initial message or request initial data
+        // webSocket.send(JSON.stringify({ action: 'getInitialTrips' }));
+    };
+
+    webSocket.onmessage = (event) => {
+        try {
+            const incomingData = JSON.parse(event.data as string);
+            console.log('WebSocket message received:', incomingData);
+
+            if (incomingData && Array.isArray(incomingData.trips)) {
+                const newTrips: Trip[] = incomingData.trips;
+                const newTripIds = new Set(newTrips.map(t => t.id));
+
+                // Remove trips that are no longer present
+                const currentTripIds = Array.from(currentTripsData.keys());
+                currentTripIds.forEach(tripId => {
+                    if (!newTripIds.has(tripId)) {
+                        removeTripFromMap(tripId);
+                    }
+                });
+
+                // Add new or update existing trips
+                newTrips.forEach(trip => {
+                    addOrUpdateTripOnMap(trip);
+                });
+
+            } else if (incomingData && incomingData.trip) { // Handle single trip update
+                 addOrUpdateTripOnMap(incomingData.trip as Trip);
+            } else {
+                console.warn('Received WebSocket message in unknown format:', incomingData);
+            }
+        } catch (error) {
+            console.error('Error processing WebSocket message:', error);
+        }
+    };
+
+    webSocket.onerror = (error) => {
+        console.error('WebSocket error:', error);
+    };
+
+    webSocket.onclose = (event) => {
+        console.log(`WebSocket connection closed. Code: ${event.code}, Reason: ${event.reason}`);
+        // Optionally try to reconnect
+        // setTimeout(connectWebSocket, 5000); // Reconnect after 5 seconds
+    };
+}
+
+function disconnectWebSocket() {
+    if (webSocket) {
+        webSocket.close();
+        webSocket = null;
+        console.log("WebSocket connection closed by client.");
+    }
+}
 
 // --- Initialization ---
 function initializeMap() {
@@ -253,6 +365,9 @@ function initializeMap() {
         console.log('Mapbox map loaded.');
         map.addLayer(threeJsCustomLayer, 'waterway-label');
         console.log('Three.js Custom Layer added.');
+
+        // Connect WebSocket after the layer is added and scene is ready
+        connectWebSocket();
     });
 
     map.on('error', (e) => {
@@ -285,8 +400,10 @@ const threeJsCustomLayer: CustomLayerInterface = {
         directionalLight.position.set(0, -70, 100).normalize();
         scene.add(directionalLight);
 
-        drawTrips(sampleTrips);
-        console.log("Custom Layer: Scene setup complete.");
+        // Draw initial sample trips
+        sampleTrips.forEach(trip => addOrUpdateTripOnMap(trip));
+
+        console.log("Custom Layer: Scene setup complete. Initial trips drawn.");
     },
 
     render: function(gl, matrix) {
@@ -317,4 +434,9 @@ if (!mapboxgl.accessToken || mapboxgl.accessToken === 'YOUR_MAPBOX_ACCESS_TOKEN'
     alert('Please add your valid Mapbox access token in src/main.ts');
 } else {
     initializeMap();
-} 
+}
+
+// Clean up WebSocket on page unload (optional but good practice)
+window.addEventListener('beforeunload', () => {
+    disconnectWebSocket();
+}); 
