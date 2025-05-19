@@ -22,6 +22,7 @@ import {
 } from './types';
 
 const DEFAULT_MAP_STYLE = 'mapbox://styles/mapbox/dark-v11';
+const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Or make this configurable
 
 export class MapVisualizer {
     private map: mapboxgl.Map | null = null;
@@ -55,6 +56,7 @@ export class MapVisualizer {
     private mapContainerId: string;
     private mapboxAccessToken: string;
     private initialMapOptions: InitialMapOptions;
+    private webSocket: WebSocket | null = null; // Added for WebSocket
 
     constructor(options: InitialMapOptions) {
         this.initialMapOptions = options;
@@ -131,6 +133,10 @@ export class MapVisualizer {
 
             // 7. Add window resize listener
             window.addEventListener('resize', this._onWindowResize.bind(this));
+
+            // --- MODIFICATION: Connect WebSocket after map and layer are ready ---
+            this._connectWebSocket();
+            // --- END MODIFICATION ---
         });
 
         this.map.on('error', (e) => {
@@ -312,7 +318,14 @@ export class MapVisualizer {
                 clickableMeshesForVis = clickableMeshes;
                 break;
             default:
-                console.warn(`MapVisualizer: Visualization type '${visComponent.type}' not supported yet.`);
+                // If flow reaches here, visComponent is of type 'never' because all known types were handled.
+                // We cannot safely access visComponent.type directly.
+                // Instead, log a generic message or cast for logging if absolutely necessary.
+                const unknownComponentType = (visComponent as any)?.type || 'unknown (exhausted types)';
+                console.warn(`MapVisualizer: Visualization type '${unknownComponentType}' not supported yet or type is unexpected.`);
+                // For a true exhaustive check pattern, you could do:
+                // const _exhaustiveCheck: never = visComponent;
+                // return _exhaustiveCheck; // This would fail compilation if new types aren't handled.
                 return;
         }
 
@@ -609,6 +622,10 @@ export class MapVisualizer {
 
     public destroy(): void {
         console.log("MapVisualizer: Destroying...");
+        // --- MODIFICATION: Disconnect WebSocket ---
+        this._disconnectWebSocket();
+        // --- END MODIFICATION ---
+
         window.removeEventListener('resize', this._onWindowResize.bind(this));
         if (this.map) {
             this.map.getCanvas().removeEventListener('mousedown', this._onDocumentMouseDown.bind(this));
@@ -754,4 +771,145 @@ export class MapVisualizer {
         }
     }
     // --- End Click and Popup Methods ---
+
+    // --- NEW WebSocket Methods ---
+    private _connectWebSocket(): void {
+        if (this.webSocket && this.webSocket.readyState === WebSocket.OPEN) {
+            console.log('MapVisualizer: WebSocket already connected.');
+            return;
+        }
+
+        this.webSocket = new WebSocket(WEB_SOCKET_URL);
+        console.log(`MapVisualizer: Connecting to WebSocket at ${WEB_SOCKET_URL}...`);
+
+        this.webSocket.onopen = () => {
+            console.log('MapVisualizer: WebSocket connection established.');
+            // Optionally, send a message to server indicating client is ready
+            // this.webSocket?.send(JSON.stringify({ type: 'client_ready' }));
+            // Server should ideally send initial state.
+            // For now, we won't process local sampleTrips here; live updates will manage data.
+        };
+
+        this.webSocket.onmessage = (event) => {
+            try {
+                const rawMessage = event.data;
+                if (typeof rawMessage !== 'string') {
+                    console.warn('MapVisualizer: Received non-string WebSocket message.', rawMessage);
+                    return;
+                }
+                const parsedMessage: unknown = JSON.parse(rawMessage);
+
+                if (
+                    typeof parsedMessage !== 'object' ||
+                    parsedMessage === null ||
+                    !('action' in parsedMessage) ||
+                    !('payload' in parsedMessage) ||
+                    typeof (parsedMessage as { action: unknown }).action !== 'string'
+                ) {
+                    console.warn('MapVisualizer: WebSocket message is not a valid object or has missing/invalid action/payload.', parsedMessage);
+                    return;
+                }
+                
+                const msgAction = (parsedMessage as { action: string }).action;
+                const msgPayload = (parsedMessage as { payload: any }).payload;
+
+                console.log(`MapVisualizer: WebSocket message received: Action: ${msgAction}`, msgPayload);
+
+                switch (msgAction) {
+                    case 'add':
+                    case 'update':
+                        if (typeof msgPayload !== 'object' || msgPayload === null) {
+                            console.warn('MapVisualizer: Invalid trip payload for add/update - not an object.', msgPayload);
+                            return;
+                        }
+                        
+                        // Assume msgPayload has at least id, origin, destination
+                        const id = msgPayload.id as string | number;
+                        const origin = msgPayload.origin as LngLat;
+                        const destination = msgPayload.destination as LngLat;
+
+                        if (id === undefined || !origin || !destination) {
+                             console.warn('MapVisualizer: Invalid trip payload for add/update - missing essential fields.', msgPayload);
+                             return;
+                        }
+                        
+                        if (this.activeVisualizations.has(String(id))) {
+                             this.removeVisualization(String(id));
+                        }
+                        
+                        // Extract optional properties for TripLinesOptions
+                        const options: TripLinesOptions = {
+                            lineColor: msgPayload.lineColor,
+                            lineThickness: msgPayload.lineThickness,
+                            animatedParticle: msgPayload.animate, // 'animate' from old Trip type
+                            particleColor: msgPayload.particleColor,
+                            particleThickness: msgPayload.particleThickness,
+                            animationSpeed: msgPayload.animationSpeed,
+                        };
+
+                        const visualComponent: TripLinesVisualComponent = {
+                            id: String(id),
+                            type: VisualComponentType.TRIP_LINES,
+                            data: [{
+                                id: id, 
+                                origin: origin,
+                                destination: destination,
+                                originName: msgPayload.originName,
+                                destinationName: msgPayload.destinationName,
+                                animatedParticle: msgPayload.animate,
+                                particleColor: msgPayload.particleColor,
+                                particleThickness: msgPayload.particleThickness,
+                                animationSpeed: msgPayload.animationSpeed,
+                            }],
+                            options: options
+                        };
+                        this.addVisualization(visualComponent);
+                        break;
+
+                    case 'delete':
+                        if (typeof msgPayload !== 'object' || msgPayload === null) {
+                            console.warn('MapVisualizer: Invalid payload for delete action - not an object.', msgPayload);
+                            return;
+                        }
+                        const deleteId = (msgPayload as { id?: string | number }).id;
+                        if (deleteId === undefined) {
+                            console.warn('MapVisualizer: Invalid payload for delete action - missing id.', msgPayload);
+                            return;
+                        }
+                        this.removeVisualization(String(deleteId));
+                        break;
+
+                    case 'clear_all':
+                        this.clearAllVisualizations();
+                        break;
+
+                    default:
+                        console.warn(`MapVisualizer: Unknown WebSocket action: ${msgAction}`);
+                }
+            } catch (error) {
+                console.error('MapVisualizer: Error processing WebSocket message:', error);
+            }
+        };
+
+        this.webSocket.onerror = (error) => {
+            console.error('MapVisualizer: WebSocket error:', error);
+        };
+
+        this.webSocket.onclose = (event) => {
+            console.log('MapVisualizer: WebSocket connection closed.', event.reason);
+            this.webSocket = null;
+            // Optional: Implement reconnection logic
+            // For robust reconnection, use a backoff strategy
+            // setTimeout(() => this._connectWebSocket(), 5000); // Simple reconnect attempt
+        };
+    }
+
+    private _disconnectWebSocket(): void {
+        if (this.webSocket) {
+            console.log('MapVisualizer: Disconnecting WebSocket.');
+            this.webSocket.close();
+            this.webSocket = null;
+        }
+    }
+    // --- END NEW WebSocket Methods ---
 } 

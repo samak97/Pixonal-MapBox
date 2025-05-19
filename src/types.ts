@@ -22,10 +22,15 @@ export interface TripData {
   destination: LngLat;
   originName?: string;
   destinationName?: string;
-  animatedParticle: true,
-  particleColor: 0xffffff,
-  particleThickness: 1,
-  animationSpeed: 0.0002,
+  animatedParticle: true;
+  particleColor: 0xffffff;
+  particleThickness: 1;
+  animationSpeed: 0.0002;
+  // The following properties were too specific and better handled by options
+  // animatedParticle: true, // This was a literal type, not flexible
+  // particleColor: 0xffffff,
+  // particleThickness: 1,
+  // animationSpeed: 0.0002,
   // Add any other data specific to a trip (e.g., value, category)
 }
 
