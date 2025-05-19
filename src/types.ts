@@ -42,11 +42,20 @@ export interface TripLinesOptions {
   particleColor?: number | string; // Color for animated particles
   particleThickness?: number;    // Thickness for animated particles
   animationSpeed?: number;       // Factor to control animation speed (e.g., 0.0001 is default)
-  drawOriginMarker?: boolean;    // Control visibility of origin markers for this set
-  drawDestinationMarker?: boolean; // Control visibility of destination markers for this set
-  markerColor?: number | string;   // Color for associated markers
-  markerRadius?: number;         // Radius for associated markers
-  markersClickable?: boolean;    // Are markers associated with these trips clickable?
+  
+  // Options for disks at origin/destination of trips
+  drawOriginDisk?: boolean;        // Default: false
+  drawDestinationDisk?: boolean;   // Default: false
+  diskColor?: number | string;     // Common color for origin and destination disks. Can be overridden by specific colors below.
+  originDiskColor?: number | string; // Specific color for origin disk, overrides diskColor
+  destinationDiskColor?: number | string; // Specific color for destination disk, overrides diskColor
+  diskRadius?: number;             // Common radius. Default: 50 (world units)
+  diskOpacity?: number;            // Common opacity. Default: 0.7
+  diskOutlineColor?: number | string; // Common outline color. Default: slightly darker diskColor or white
+  diskOutlineThickness?: number;   // Thickness for disk outlines (uses Line2, default 1-2px)
+  disksClickable?: boolean;        // Are these disks clickable? Default: true if drawn
+  // popupContentForOrigin?: (trip: TripData) => string; // Custom HTML content for origin popup
+  // popupContentForDestination?: (trip: TripData) => string; // Custom HTML content for destination popup
 }
 
 // --- Location Marker Specific Types (Example for future expansion) ---
@@ -66,7 +75,7 @@ export interface LocationMarkerOptions {
   markerRadius?: number;          // Radius of the visible disk
   markerOpacity?: number;         // Opacity of the visible disk
   outlineColor?: number | string;   // Color of the disk outline
-  outlineThickness?: number;      // Thickness of the outline (if applicable, might need specific line type)
+  outlineThickness?: number;      // Thickness for disk outlines (uses Line2, default 1-2px)
   clickable?: boolean;            // Is this set of markers clickable?
   popupContent?: (data: LocationMarkerData) => string; // Function to generate HTML string for popup
   // billboard?: boolean; // Should markers always face camera (for 3D shapes, disks are usually flat on map)
@@ -140,6 +149,9 @@ export interface ActiveVisualization {
     config: VisualComponent; // The original config object
     threeDObjects: THREE.Object3D[]; // Array of root objects created for this vis
     clickableObjects?: THREE.Mesh[]; // Specific objects within this vis that are targets for raycasting
+    // Add a new field to distinguish click context for popups
+    // We'll refine this when updating activePopupTarget in MapVisualizer.ts
+    // clickContext?: 'LOCATION_MARKER' | 'TRIP_ORIGIN' | 'TRIP_DESTINATION'; 
     locationKeys?: Set<string>; // Set of location keys used by this vis (for cleanup)
     animationData?: any[]; // Specific animation state if needed
 }

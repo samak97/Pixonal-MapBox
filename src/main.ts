@@ -62,6 +62,17 @@ try {
             particleColor: 0xffffff, // White particles
             particleThickness: 1,
             animationSpeed: 0.0002,
+            drawOriginDisk: true,
+            drawDestinationDisk: true,
+            diskColor: 0x00ff00, // Green disks
+            originDiskColor: 0xffffff, // Green origin disks
+            destinationDiskColor: 0xffffff, // Green destination disks
+            diskRadius: 50,
+            diskOpacity: 0.7,
+            diskOutlineColor: 0x00ff00,
+            diskOutlineThickness: 5,
+            disksClickable: true,
+            //clickPlateSizeFactor: 1.5,
         }
     };
 

@@ -16,6 +16,7 @@ import {
     LocationMarkerData,
     TripData,
     TripLinesOptions,
+    LocationMarkerOptions,
     InternalLocationInfo,
     ActiveVisualization,
     InitialMapOptions,
@@ -23,6 +24,30 @@ import {
 
 const DEFAULT_MAP_STYLE = 'mapbox://styles/mapbox/dark-v11';
 const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Or make this configurable
+
+// --- NEW Type for Clickable Disk UserData ---
+interface ClickableDiskUserData {
+    clickContext: 'LOCATION_MARKER' | 'TRIP_ORIGIN' | 'TRIP_DESTINATION';
+    componentId: string; // ID of the parent VisualComponent
+    data: LocationMarkerData | TripData; // The actual data object for the popup
+    worldPosition: THREE.Vector3; // For positioning popup
+    // Optional: specific options from the component if needed for popup rendering
+    componentOptions?: any; 
+}
+
+// --- NEW Type for Disk Creation Options (Helper Function) ---
+interface DiskCreationOptions {
+    worldPosition: THREE.Vector3;
+    radius: number;
+    fillColor: THREE.Color;
+    fillOpacity: number;
+    outlineColor: THREE.Color;
+    outlineThickness: number;
+    isClickable: boolean;
+    clickPlateSizeFactor: number;
+    userDataForClickPlate: ClickableDiskUserData;
+    baseZOffset?: number; // To prevent Z-fighting
+}
 
 export class MapVisualizer {
     private map: mapboxgl.Map | null = null;
@@ -44,7 +69,7 @@ export class MapVisualizer {
     private raycaster = new THREE.Raycaster();
     private mouse = new THREE.Vector2();
     private popupElement: HTMLDivElement | null = null;
-    private activePopupTarget: { componentId: string, layerId: string, data: LocationMarkerData, worldPosition: THREE.Vector3 } | null = null;
+    private activePopupTarget: ClickableDiskUserData | null = null;
     private lastProjectionMatrix = new THREE.Matrix4();
     private allClickableObjects: THREE.Mesh[] = []; // Consolidated list for raycasting
     // --- End Click and Popup Infrastructure ---
@@ -244,7 +269,7 @@ export class MapVisualizer {
 
     // Placeholder for window resize
     private _onWindowResize(): void {
-        if (!this.map || !this.camera || !this.renderer) return;
+        if (!this.map || !this.camera || !this.renderer || !this.scene) return;
 
         const canvas = this.map.getCanvas();
         this.windowSize = { width: canvas.clientWidth, height: canvas.clientHeight };
@@ -255,18 +280,14 @@ export class MapVisualizer {
         }
         this.renderer.setSize(this.windowSize.width, this.windowSize.height);
 
-        // Update resolution for LineMaterial if used
-        this.scene?.traverse((object) => {
+        // Update resolution for all LineMaterial instances in the scene
+        this.scene.traverse((object) => {
+            // Check for trip lines, particle lines, and now disk outlines
             if (object instanceof Line2 && object.material instanceof LineMaterial) {
                 object.material.resolution.set(this.windowSize.width, this.windowSize.height);
             }
         });
-        // Also update any globally managed animated particles if their materials are separate
-        this.animatedParticles.forEach(p => {
-            if (p.material instanceof LineMaterial) { // Assuming p.material holds the LineMaterial
-                p.material.resolution.set(this.windowSize.width, this.windowSize.height);
-            }
-        });
+        // No need to iterate this.animatedParticles separately if their lines are in the scene
         console.log("MapVisualizer: Window resized.", this.windowSize);
     }
 
@@ -309,7 +330,9 @@ export class MapVisualizer {
         switch (visComponent.type) {
             case VisualComponentType.TRIP_LINES:
                 const tripLinesComp = visComponent as TripLinesVisualComponent;
-                createdObjects = this._drawTripLinesLayer(tripLinesComp);
+                const tripLineResults = this._drawTripLinesLayer(tripLinesComp);
+                createdObjects = tripLineResults.meshes;
+                clickableMeshesForVis = tripLineResults.clickableMeshes;
                 break;
             case VisualComponentType.LOCATION_MARKERS:
                 const locationMarkersComp = visComponent as LocationMarkerVisualComponent;
@@ -346,36 +369,44 @@ export class MapVisualizer {
         this.map?.triggerRepaint(); // Ensure map redraws after adding new elements
     }
 
-    private _drawTripLinesLayer(component: TripLinesVisualComponent): THREE.Object3D[] {
-        if (!this.scene) return [];
+    private _drawTripLinesLayer(component: TripLinesVisualComponent): { meshes: THREE.Object3D[], clickableMeshes: THREE.Mesh[] } {
+        if (!this.scene) return { meshes: [], clickableMeshes: [] };
         console.log(`MapVisualizer: Drawing TRIP_LINES for component ID: ${component.id}`);
 
         const createdThreeObjects: THREE.Object3D[] = [];
-        const trips = component.data;
-        const options = component.options || {}; 
+        const createdClickableMeshes: THREE.Mesh[] = [];
 
-        const defaultLineColor = 0x007bff; 
-        const defaultLineThickness = 1; 
+        const trips = component.data;
+        const opts = component.options || {}; 
+
+        const defaultLineColor = 0x007bff;
+        const defaultLineThickness = 1;
         const defaultAnimatedParticle = false;
         const defaultParticleColor = 0xffffff;
         const defaultParticleThickness = 2;
         const defaultAnimationSpeed = 0.0001; 
         const particleSegmentLength = 50; 
+        const defaultDiskRadius = opts.diskRadius !== undefined ? opts.diskRadius : 50;
+        const defaultDiskColor = new THREE.Color(opts.diskColor !== undefined ? opts.diskColor : 0x00ccff); // Default to a cyan like color
+        const defaultDiskOpacity = opts.diskOpacity !== undefined ? opts.diskOpacity : 0.7;
+        const defaultDiskOutlineColor = new THREE.Color(opts.diskOutlineColor !== undefined ? opts.diskOutlineColor : defaultDiskColor.clone().multiplyScalar(0.7));
+        const defaultDisksClickable = opts.disksClickable !== undefined ? opts.disksClickable : true;
+        const defaultDiskOutlineThickness = opts.diskOutlineThickness !== undefined ? opts.diskOutlineThickness : 1; // Default thickness
 
         trips.forEach(trip => {
             try {
-                const start = MapUtils.getPositionFromWgs(trip.origin.lng, trip.origin.lat);
-                const end = MapUtils.getPositionFromWgs(trip.destination.lng, trip.destination.lat);
-                const distance = start.distanceTo(end);
+                const startPos = MapUtils.getPositionFromWgs(trip.origin.lng, trip.origin.lat);
+                const endPos = MapUtils.getPositionFromWgs(trip.destination.lng, trip.destination.lat);
+                const distance = startPos.distanceTo(endPos);
                 if (distance < 1) {
                     // console.warn(`Skipping trip ${trip.id} for component ${component.id} due to zero/very small distance.`);
                     return;
                 }
-                const mid = new THREE.Vector3().addVectors(start, end).multiplyScalar(0.5);
+                const mid = new THREE.Vector3().addVectors(startPos, endPos).multiplyScalar(0.5);
                 const curveHeight = distance * 0.3; 
                 const controlPoint = mid.clone();
                 controlPoint.z += curveHeight; 
-                const curve = new THREE.QuadraticBezierCurve3(start, controlPoint, end);
+                const curve = new THREE.QuadraticBezierCurve3(startPos, controlPoint, endPos);
                 const points = curve.getPoints(64);
                 if (!points || points.length < 2) {
                     // console.warn(`Skipping trip ${trip.id} for component ${component.id} due to insufficient points from curve.`);
@@ -385,26 +416,24 @@ export class MapVisualizer {
                 const lineGeometry = new LineGeometry();
                 lineGeometry.setPositions(positions);
                 const lineMaterial = new LineMaterial({
-                    color: new THREE.Color(options.lineColor !== undefined ? options.lineColor : defaultLineColor),
-                    linewidth: options.lineThickness !== undefined ? options.lineThickness : defaultLineThickness,
+                    color: new THREE.Color(opts.lineColor !== undefined ? opts.lineColor : defaultLineColor),
+                    linewidth: opts.lineThickness !== undefined ? opts.lineThickness : defaultLineThickness,
                     resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
-                    dashed: false,
-                    opacity: 0.8, 
-                    transparent: true,
+                    dashed: false, opacity: 0.8, transparent: true,
                 });
                 const baseLine = new Line2(lineGeometry, lineMaterial);
                 baseLine.computeLineDistances();
                 this.scene!.add(baseLine);
                 createdThreeObjects.push(baseLine);
 
-                const shouldAnimate = options.animatedParticle !== undefined ? options.animatedParticle : defaultAnimatedParticle;
+                const shouldAnimate = opts.animatedParticle !== undefined ? opts.animatedParticle : defaultAnimatedParticle;
                 if (shouldAnimate) {
                     const particleGeometry = new LineGeometry();
                     const initialParticlePositions = [0, 0, 0, 0, 0, 0];
                     particleGeometry.setPositions(initialParticlePositions);
                     const particleMaterial = new LineMaterial({
-                        color: new THREE.Color(options.particleColor !== undefined ? options.particleColor : defaultParticleColor),
-                        linewidth: options.particleThickness !== undefined ? options.particleThickness : defaultParticleThickness,
+                        color: new THREE.Color(opts.particleColor !== undefined ? opts.particleColor : defaultParticleColor),
+                        linewidth: opts.particleThickness !== undefined ? opts.particleThickness : defaultParticleThickness,
                         resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
                         dashed: false,
                         opacity: 1,
@@ -422,15 +451,70 @@ export class MapVisualizer {
                         material: particleMaterial, 
                         progress: Math.random(),
                         particleLengthOnCurve: particleSegmentLength / curve.getLength(),
-                        animationSpeed: options.animationSpeed !== undefined ? options.animationSpeed : defaultAnimationSpeed,
+                        animationSpeed: opts.animationSpeed !== undefined ? opts.animationSpeed : defaultAnimationSpeed,
                     });
                 }
+
+                // --- NEW: Draw Origin Disk ---
+                if (opts.drawOriginDisk) {
+                    const originDiskElements = this._createDiskVisualization({
+                        worldPosition: startPos,
+                        radius: defaultDiskRadius,
+                        fillColor: new THREE.Color(opts.originDiskColor !== undefined ? opts.originDiskColor : defaultDiskColor),
+                        fillOpacity: defaultDiskOpacity,
+                        outlineColor: defaultDiskOutlineColor,
+                        outlineThickness: defaultDiskOutlineThickness,
+                        isClickable: defaultDisksClickable,
+                        clickPlateSizeFactor: 1.5,
+                        userDataForClickPlate: {
+                            clickContext: 'TRIP_ORIGIN',
+                            componentId: component.id,
+                            data: trip,
+                            worldPosition: startPos.clone(),
+                            componentOptions: opts
+                        }
+                    });
+                    createdThreeObjects.push(originDiskElements.fillMesh);
+                    if (originDiskElements.outlineMesh) createdThreeObjects.push(originDiskElements.outlineMesh);
+                    if (originDiskElements.clickablePlateMesh) {
+                        createdClickableMeshes.push(originDiskElements.clickablePlateMesh);
+                    }
+                }
+                // --- END NEW: Draw Origin Disk ---
+
+                // --- NEW: Draw Destination Disk ---
+                if (opts.drawDestinationDisk) {
+                    const destDiskElements = this._createDiskVisualization({
+                        worldPosition: endPos,
+                        radius: defaultDiskRadius,
+                        fillColor: new THREE.Color(opts.destinationDiskColor !== undefined ? opts.destinationDiskColor : defaultDiskColor),
+                        fillOpacity: defaultDiskOpacity,
+                        outlineColor: defaultDiskOutlineColor,
+                        outlineThickness: defaultDiskOutlineThickness,
+                        isClickable: defaultDisksClickable,
+                        clickPlateSizeFactor: 1.5,
+                        userDataForClickPlate: {
+                            clickContext: 'TRIP_DESTINATION',
+                            componentId: component.id,
+                            data: trip,
+                            worldPosition: endPos.clone(),
+                            componentOptions: opts
+                        }
+                    });
+                    createdThreeObjects.push(destDiskElements.fillMesh);
+                    if (destDiskElements.outlineMesh) createdThreeObjects.push(destDiskElements.outlineMesh);
+                    if (destDiskElements.clickablePlateMesh) {
+                        createdClickableMeshes.push(destDiskElements.clickablePlateMesh);
+                    }
+                }
+                // --- END NEW: Draw Destination Disk ---
+
             } catch (error) {
                 console.error(`Error processing trip ${trip.id} for component ${component.id}:`, error);
             }
         });
         // console.log(`MapVisualizer: Finished drawing ${trips.length} trips for component ${component.id}. ${this.animatedParticles.length} total animated particles.`);
-        return createdThreeObjects;
+        return { meshes: createdThreeObjects, clickableMeshes: createdClickableMeshes };
     }
 
     private _drawLocationMarkersLayer(component: LocationMarkerVisualComponent): { meshes: THREE.Object3D[], clickableMeshes: THREE.Mesh[] } {
@@ -442,85 +526,43 @@ export class MapVisualizer {
         const locations = component.data;
         const options = component.options || {};
 
-        // Default options for markers
-        const defaultMarkerColor = 0x00ff00; // Green
-        const defaultMarkerRadius = 50;     // World units (meters)
-        const defaultMarkerOpacity = 0.6;
-        const defaultOutlineColor = 0x008800; // Darker green
-        const defaultClickable = true;
-        const clickPlateSizeFactor = 1.5; // Click plate is 1.5x the visible marker radius
-        const diskSegments = 32;
+        const defaultMarkerColor = new THREE.Color(options.markerColor !== undefined ? options.markerColor : 0x00ff00);
+        const defaultMarkerRadius = options.markerRadius !== undefined ? options.markerRadius : 50;
+        const defaultMarkerOpacity = options.markerOpacity !== undefined ? options.markerOpacity : 0.6;
+        const defaultOutlineColor = new THREE.Color(options.outlineColor !== undefined ? options.outlineColor : defaultMarkerColor.clone().multiplyScalar(0.7));
+        const defaultOutlineThickness = options.outlineThickness !== undefined ? options.outlineThickness : 1; // Default thickness
+        const defaultClickable = options.clickable !== undefined ? options.clickable : true;
 
         locations.forEach(locationData => {
             try {
                 const worldPosition = MapUtils.getPositionFromWgs(locationData.coordinates.lng, locationData.coordinates.lat);
-                const baseZOffset = 1; // Small offset to prevent z-fighting with the map itself
-
-                // Visible Marker Disk
-                const markerRadius = options.markerRadius !== undefined ? options.markerRadius : defaultMarkerRadius;
-                const fillGeometry = new THREE.CircleGeometry(markerRadius, diskSegments);
-                const fillMaterial = new THREE.MeshBasicMaterial({
-                    color: new THREE.Color(options.markerColor !== undefined ? options.markerColor : defaultMarkerColor),
-                    side: THREE.DoubleSide,
-                    opacity: options.markerOpacity !== undefined ? options.markerOpacity : defaultMarkerOpacity,
-                    transparent: (options.markerOpacity !== undefined ? options.markerOpacity : defaultMarkerOpacity) < 1.0,
+                const diskElements = this._createDiskVisualization({
+                    worldPosition: worldPosition,
+                    radius: defaultMarkerRadius,
+                    fillColor: defaultMarkerColor,
+                    fillOpacity: defaultMarkerOpacity,
+                    outlineColor: defaultOutlineColor,
+                    outlineThickness: defaultOutlineThickness,
+                    isClickable: defaultClickable,
+                    clickPlateSizeFactor: 1.5,
+                    userDataForClickPlate: {
+                        clickContext: 'LOCATION_MARKER',
+                        componentId: component.id,
+                        data: locationData,
+                        worldPosition: worldPosition.clone(),
+                        componentOptions: options
+                    },
+                    baseZOffset: 1 // Standard offset for markers
                 });
-                const fillMesh = new THREE.Mesh(fillGeometry, fillMaterial);
-                fillMesh.position.set(worldPosition.x, worldPosition.y, worldPosition.z + baseZOffset);
-                // No rotation needed for a flat circle on the map unless specifically billboarded (not default for disks)
-                this.scene!.add(fillMesh);
-                createdSceneObjects.push(fillMesh);
 
-                // Visible Outline (Optional based on future outlineThickness option)
-                // For now, let's assume an outline is desired if outlineColor is provided
-                if (options.outlineColor !== undefined || true) { // Simplified: always add outline for now if color is different
-                    const edgesGeometry = new THREE.EdgesGeometry(fillGeometry);
-                    const outlineMaterial = new THREE.LineBasicMaterial({
-                        color: new THREE.Color(options.outlineColor !== undefined ? options.outlineColor : defaultOutlineColor),
-                        linewidth: 1, // options.outlineThickness || 1, // LineBasicMaterial thickness isn't reliable in pixels
-                        transparent: true,
-                        opacity: fillMaterial.opacity, // Match fill opacity or make separate option
-                    });
-                    const outlineLine = new THREE.LineSegments(edgesGeometry, outlineMaterial);
-                    outlineLine.position.copy(fillMesh.position);
-                    outlineLine.rotation.copy(fillMesh.rotation);
-                    this.scene!.add(outlineLine);
-                    createdSceneObjects.push(outlineLine);
-                }
-
-                // Clickable Plate (if component or specific marker is clickable)
-                const isClickable = options.clickable !== undefined ? options.clickable : defaultClickable;
-                if (isClickable) {
-                    const clickPlateRadius = markerRadius * clickPlateSizeFactor;
-                    const clickPlateGeometry = new THREE.PlaneGeometry(clickPlateRadius * 2, clickPlateRadius * 2); // PlaneGeometry takes width/height
-                    const clickPlateMaterial = new THREE.MeshBasicMaterial({
-                        transparent: true,
-                        opacity: 0, // Invisible
-                        visible: true, // Must be true for raycaster
-                        side: THREE.DoubleSide,
-                    });
-                    const clickPlateMesh = new THREE.Mesh(clickPlateGeometry, clickPlateMaterial);
-                    // Position slightly in front of the visible disk for reliable raycasting
-                    clickPlateMesh.position.set(worldPosition.x, worldPosition.y, worldPosition.z + baseZOffset + 0.1);
-                    
-                    // Store data for click handler
-                    clickPlateMesh.userData = {
-                        componentId: component.id, // The ID of the VisualComponent (e.g., 'myLocationLayer')
-                        layerId: component.id, // Could be same as componentId, or different if layers are more fine-grained
-                        locationData: locationData, // The specific LocationMarkerData object
-                        worldPosition: worldPosition.clone(), // Store the precise 3D coordinate for popup positioning
-                    };
-                    this.scene!.add(clickPlateMesh);
-                    createdSceneObjects.push(clickPlateMesh);
-                    createdClickableMeshes.push(clickPlateMesh);
-                }
+                createdSceneObjects.push(diskElements.fillMesh);
+                if (diskElements.outlineMesh) createdSceneObjects.push(diskElements.outlineMesh);
+                if (diskElements.clickablePlateMesh) createdClickableMeshes.push(diskElements.clickablePlateMesh);
 
             } catch (error) {
                 console.error(`Error processing location marker ${locationData.id} for component ${component.id}:`, error);
             }
         });
-
-        console.log(`MapVisualizer: Finished drawing ${locations.length} location markers for component ${component.id}. Added ${createdClickableMeshes.length} clickable objects.`);
         return { meshes: createdSceneObjects, clickableMeshes: createdClickableMeshes };
     }
 
@@ -534,15 +576,12 @@ export class MapVisualizer {
 
         if (!this.scene) {
             console.warn("MapVisualizer: Scene not available, cannot remove objects properly.");
-            // Clear from activeVisualizations anyway, but objects might linger if scene is gone
             this.activeVisualizations.delete(id);
             return;
         }
 
-        // Remove 3D objects from the scene
         visToRemove.threeDObjects.forEach(obj => {
-            this.scene!.remove(obj); // Scene is checked above
-            // If objects have geometry/material, dispose them
+            this.scene!.remove(obj); 
             if ((obj as any).geometry) {
                 (obj as any).geometry.dispose();
             }
@@ -555,28 +594,24 @@ export class MapVisualizer {
             }
         });
 
-        // Remove from allClickableObjects
         if (visToRemove.clickableObjects && visToRemove.clickableObjects.length > 0) {
             this.allClickableObjects = this.allClickableObjects.filter(co => 
                 !visToRemove.clickableObjects!.includes(co)
             );
         }
 
-        // Remove any associated animated particles (this.animatedParticles stores global list)
-        // This assumes particle IDs in animatedParticles are prefixed with component ID
         this.animatedParticles = this.animatedParticles.filter(p => !p.id.startsWith(`${id}_`));
-
         this.activeVisualizations.delete(id);
         console.log(`MapVisualizer: Visualization '${id}' removed. ${this.allClickableObjects.length} total clickable objects, ${this.animatedParticles.length} animated particles remaining.`);
 
         if (this.map) {
-            this.map.triggerRepaint(); // Ensure map redraws after removing elements
+            this.map.triggerRepaint();
         }
 
         // If the removed visualization had an active popup, clear it
-        if (this.activePopupTarget && this.activePopupTarget.layerId === id) {
+        if (this.activePopupTarget && this.activePopupTarget.componentId === id) {
             this.activePopupTarget = null;
-            this._updatePopupPosition(); // Hides it
+            this._updatePopupPosition(); 
         }
     }
 
@@ -677,9 +712,9 @@ export class MapVisualizer {
     private _onDocumentMouseDown(event: MouseEvent): void {
         if (!this.map || !this.camera || this.allClickableObjects.length === 0) return;
 
-        if (this.activePopupTarget) { // If a popup is already open, click anywhere to close it
+        if (this.activePopupTarget) { 
             this.activePopupTarget = null;
-            this._updatePopupPosition(); // This will hide it
+            this._updatePopupPosition(); 
             return;
         }
 
@@ -688,7 +723,6 @@ export class MapVisualizer {
         this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
         try {
-            // Use the lastProjectionMatrix stored and updated in _onLayerRender
             const matrixInverse = this.lastProjectionMatrix.clone().invert();
             const nearPoint = new THREE.Vector3(this.mouse.x, this.mouse.y, -1).applyMatrix4(matrixInverse);
             const farPoint = new THREE.Vector3(this.mouse.x, this.mouse.y, 1).applyMatrix4(matrixInverse);
@@ -698,52 +732,78 @@ export class MapVisualizer {
             const intersects = this.raycaster.intersectObjects(this.allClickableObjects);
 
             if (intersects.length > 0) {
-                const firstIntersect = intersects[0].object as THREE.Mesh; 
-                if (firstIntersect.userData && firstIntersect.userData.locationData && firstIntersect.userData.worldPosition && firstIntersect.userData.componentId && firstIntersect.userData.layerId) {
-                    const { componentId, layerId, locationData, worldPosition } = firstIntersect.userData;
-                    
-                    const activeVis = this.activeVisualizations.get(layerId);
-                    if (!activeVis) { // Check if activeVis itself exists
-                        console.warn(`No active visualization found for layerId: ${layerId}`);
+                const firstIntersect = intersects[0].object as THREE.Mesh;
+                const userData = firstIntersect.userData as ClickableDiskUserData; // Assert our new userData type
+
+                if (userData && userData.clickContext && userData.data && userData.worldPosition) {
+                    // Check if the component that owns this clickable object still exists
+                    const activeVis = this.activeVisualizations.get(userData.componentId);
+                    if (!activeVis) {
+                        console.warn(`Clicked object belongs to a no longer active/found visualization component ID: ${userData.componentId}`);
                         return;
                     }
+                    // Store componentOptions from the active visualization, which is more reliable
+                    userData.componentOptions = activeVis.config.options; 
 
-                    // Use activeVis.type (which is VisualComponentType) for the primary check
-                    if (activeVis.type === VisualComponentType.LOCATION_MARKERS) {
-                        // Now we can be more certain about the type of activeVis.config
-                        const componentConfig = activeVis.config as LocationMarkerVisualComponent;
-                        const markerOptions = componentConfig.options;
-
-                        console.log("Clicked clickable object:", locationData);
-                        this.activePopupTarget = { componentId, layerId, data: locationData, worldPosition };
-                        this._populatePopupContent(this.activePopupTarget, markerOptions);
-                        this._updatePopupPosition(); 
-                    } else {
-                        console.warn(`Clicked object belongs to unhandled component type: ${activeVis.type}`);
-                        return;
-                    }
+                    console.log(`Clicked ${userData.clickContext}:`, userData.data);
+                    this.activePopupTarget = userData; // Already includes all necessary fields
+                    this._populatePopupContent(); // No longer pass target directly, it uses this.activePopupTarget
+                    this._updatePopupPosition(); 
                 } else {
-                    console.warn("Clicked object missing expected userData:", firstIntersect.userData);
+                    console.warn("Clicked object missing expected userData structure:", firstIntersect.userData);
                 }
             }
         } catch (error) {
             console.error("MapVisualizer: Error during raycasting or click processing:", error);
             this.activePopupTarget = null;
-            this._updatePopupPosition(); // Hide popup on error
+            this._updatePopupPosition();
         }
     }
 
-    private _populatePopupContent(target: { componentId: string, layerId: string, data: LocationMarkerData, worldPosition: THREE.Vector3 }, options?: any ): void {
-        if (!this.popupElement || !target) return;
+    private _populatePopupContent(): void { // Removed target parameter
+        if (!this.popupElement || !this.activePopupTarget) return;
         
-        let content = `<b>${target.data.name}</b><br>Lat: ${target.data.coordinates.lat.toFixed(4)}, Lng: ${target.data.coordinates.lng.toFixed(4)}`;
-        if (options && typeof options.popupContent === 'function') {
-            try {
-                content = options.popupContent(target.data);
-            } catch (e) {
-                console.error("Error in custom popupContent function:", e);
-                // Fallback to default content if custom function fails
-            }
+        const target = this.activePopupTarget; // Use the class member
+        let content = '';
+        const componentOpts = target.componentOptions || {};
+
+        switch (target.clickContext) {
+            case 'LOCATION_MARKER':
+                const locData = target.data as LocationMarkerData;
+                const locOpts = componentOpts as LocationMarkerOptions;
+                if (locOpts.popupContent && typeof locOpts.popupContent === 'function') {
+                    try { content = locOpts.popupContent(locData); } catch (e) { console.error("Error in custom popupContent for LocationMarker:", e); }
+                } else {
+                    content = `<b>${locData.name || 'Location'}</b><br>Lat: ${locData.coordinates.lat.toFixed(4)}, Lng: ${locData.coordinates.lng.toFixed(4)}`;
+                    if(locData.properties) {
+                        Object.entries(locData.properties).forEach(([key, value]) => {
+                            content += `<br>${key}: ${value}`;
+                        });
+                    }
+                }
+                break;
+            case 'TRIP_ORIGIN':
+                const originTripData = target.data as TripData;
+                // const tripOptsOrigin = componentOpts as TripLinesOptions;
+                // if (tripOptsOrigin.popupContentForOrigin && typeof tripOptsOrigin.popupContentForOrigin === 'function') {
+                //    try { content = tripOptsOrigin.popupContentForOrigin(originTripData); } catch (e) { console.error("Error in custom popupContent for TripOrigin:", e); }
+                // } else {
+                    content = `<b>Origin: ${originTripData.originName || 'N/A'}</b><br>Trip ID: ${originTripData.id}`;
+                // }
+                break;
+            case 'TRIP_DESTINATION':
+                const destTripData = target.data as TripData;
+                // const tripOptsDest = componentOpts as TripLinesOptions;
+                // if (tripOptsDest.popupContentForDestination && typeof tripOptsDest.popupContentForDestination === 'function') {
+                //    try { content = tripOptsDest.popupContentForDestination(destTripData); } catch (e) { console.error("Error in custom popupContent for TripDestination:", e); }
+                // } else {
+                    content = `<b>Destination: ${destTripData.destinationName || 'N/A'}</b><br>Trip ID: ${destTripData.id}`;
+                // }
+                break;
+            default:
+                content = '<span>Unknown click target.</span>';
+                // const _exhaustiveCheck: never = target.clickContext; // For exhaustive checks
+                break;
         }
         this.popupElement.innerHTML = content;
     }
@@ -912,4 +972,88 @@ export class MapVisualizer {
         }
     }
     // --- END NEW WebSocket Methods ---
+
+    // --- NEW Helper Method for Creating Disks ---
+    private _createDiskVisualization(options: DiskCreationOptions): {
+        fillMesh: THREE.Mesh;
+        outlineMesh?: THREE.Object3D;
+        clickablePlateMesh?: THREE.Mesh;
+    } {
+        if (!this.scene) throw new Error("Scene not initialized in _createDiskVisualization");
+
+        const createdElements: { 
+            fillMesh: THREE.Mesh;
+            outlineMesh?: THREE.Object3D;
+            clickablePlateMesh?: THREE.Mesh;
+        } = {} as any; 
+
+        const zOffset = options.baseZOffset !== undefined ? options.baseZOffset : 1;
+        const diskSegments = 32;
+
+        // Visible Fill
+        const fillGeometry = new THREE.CircleGeometry(options.radius, diskSegments);
+        const fillMaterial = new THREE.MeshBasicMaterial({
+            color: options.fillColor,
+            side: THREE.DoubleSide,
+            opacity: options.fillOpacity,
+            transparent: options.fillOpacity < 1.0,
+        });
+        const fillMesh = new THREE.Mesh(fillGeometry, fillMaterial);
+        fillMesh.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset);
+        this.scene.add(fillMesh);
+        createdElements.fillMesh = fillMesh;
+
+        // --- MODIFIED: Visible Outline using Line2 for thickness ---
+        const outlinePoints: number[] = [];
+        const positions = fillGeometry.attributes.position;
+        // CircleGeometry vertices are ordered, forming a loop. We need to connect the last to the first for LineGeometry.
+        for (let i = 0; i < positions.count; i++) {
+            outlinePoints.push(positions.getX(i), positions.getY(i), positions.getZ(i));
+        }
+        // Close the loop by adding the first point again at the end of the sequence for LineGeometry
+        if (positions.count > 0) {
+            outlinePoints.push(positions.getX(0), positions.getY(0), positions.getZ(0));
+        }
+
+        if (outlinePoints.length > 0) {
+            const outlineLineGeometry = new LineGeometry();
+            outlineLineGeometry.setPositions(outlinePoints);
+
+            const outlineLineMaterial = new LineMaterial({
+                color: options.outlineColor.getHex(), // LineMaterial constructor expects hex color
+                linewidth: options.outlineThickness, // User-defined thickness
+                resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
+                transparent: true,
+                opacity: options.fillOpacity, // Or a separate outlineOpacity option
+                dashed: false,
+            });
+
+            const outlineFatLine = new Line2(outlineLineGeometry, outlineLineMaterial);
+            outlineFatLine.computeLineDistances(); // Important for Line2
+            outlineFatLine.position.copy(fillMesh.position); // Position it with the fill mesh
+            // No rotation needed if CircleGeometry is in XY plane and fillMesh is not rotated.
+            this.scene.add(outlineFatLine);
+            createdElements.outlineMesh = outlineFatLine;
+        } else {
+            // Fallback or skip if no points (should not happen for CircleGeometry)
+            console.warn("_createDiskVisualization: No points for outline geometry.");
+        }
+        // --- END MODIFICATION ---
+
+        // Clickable Plate (if requested)
+        if (options.isClickable) {
+            const clickPlateRadius = options.radius * options.clickPlateSizeFactor;
+            const clickPlateGeometry = new THREE.PlaneGeometry(clickPlateRadius * 2, clickPlateRadius * 2);
+            const clickPlateMaterial = new THREE.MeshBasicMaterial({
+                transparent: true, opacity: 0, visible: true, side: THREE.DoubleSide,
+            });
+            const clickablePlateMesh = new THREE.Mesh(clickPlateGeometry, clickPlateMaterial);
+            clickablePlateMesh.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset + 0.1); 
+            clickablePlateMesh.userData = options.userDataForClickPlate;
+            this.scene.add(clickablePlateMesh);
+            createdElements.clickablePlateMesh = clickablePlateMesh;
+        }
+        return createdElements;
+    }
+    // --- END NEW Helper Method ---
 } 
