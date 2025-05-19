@@ -271,23 +271,21 @@ export class MapVisualizer {
     private _onWindowResize(): void {
         if (!this.map || !this.camera || !this.renderer || !this.scene) return;
 
+        this.map.resize();
+
         const canvas = this.map.getCanvas();
         this.windowSize = { width: canvas.clientWidth, height: canvas.clientHeight };
 
-        if (this.camera instanceof THREE.PerspectiveCamera) {
-            this.camera.aspect = this.windowSize.width / this.windowSize.height;
-            this.camera.updateProjectionMatrix();
-        }
         this.renderer.setSize(this.windowSize.width, this.windowSize.height);
 
-        // Update resolution for all LineMaterial instances in the scene
         this.scene.traverse((object) => {
-            // Check for trip lines, particle lines, and now disk outlines
             if (object instanceof Line2 && object.material instanceof LineMaterial) {
                 object.material.resolution.set(this.windowSize.width, this.windowSize.height);
             }
         });
-        // No need to iterate this.animatedParticles separately if their lines are in the scene
+
+        this.map.triggerRepaint();
+
         console.log("MapVisualizer: Window resized.", this.windowSize);
     }
 
