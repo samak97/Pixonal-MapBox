@@ -32,11 +32,17 @@ export default class MapUtils {
         const y = dy / this.startPoint.scale;
 
         // Apply Three.js coordinate system adjustments (invert X? Invert Y? Check reference)
-        // Reference: return new Vector2(-x, y);
-        // Z is height above the reference point's altitude plane in meters
+        // Reference: return new Vector2(-x, y); then new Vector3(position.x, position.y, z) where position.x is -((startPoint.x - objectCoords.x)/scale) and position.y is (startPoint.y - objectCoords.y)/scale
+        // This means final X for Three.js from ref = (objectCoords.x - startPoint.x) / scale
+        // This means final Y for Three.js from ref = -(objectCoords.y - startPoint.y) / scale
         const heightAboveOrigin = z; // Assuming z passed in is meters above the startPoint altitude plane
 
-        return new THREE.Vector3(-x, y, heightAboveOrigin);
+        // Current 'x' is (objectCoords.x - startPoint.x) / scale
+        // Current 'y' is (objectCoords.y - startPoint.y) / scale
+        // To match reference:
+        // X_ref = x
+        // Y_ref = -y
+        return new THREE.Vector3(x, -y, heightAboveOrigin);
     }
 
     /**

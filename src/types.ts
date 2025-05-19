@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+
+/** Basic geographic coordinate structure. */
+export type LngLat = {
+  lng: number;
+  lat: number;
+};
+
+/** Possible types of visualizations the library supports. */
+export enum VisualComponentType {
+  TRIP_LINES = 'TRIP_LINES',
+  LOCATION_MARKERS = 'LOCATION_MARKERS', // Example for later
+  // HEATMAP = 'HEATMAP', // Example for later
+}
+
+// --- Trip Lines Specific Types ---
+
+/** Data structure for a single trip used in TRIP_LINES visualization. */
+export interface TripData {
+  id: string | number; // Unique identifier for the trip itself
+  origin: LngLat;
+  destination: LngLat;
+  originName?: string;
+  destinationName?: string;
+  animatedParticle: true,
+  particleColor: 0xffffff,
+  particleThickness: 1,
+  animationSpeed: 0.0002,
+  // Add any other data specific to a trip (e.g., value, category)
+}
+
+/** Options specific to the TRIP_LINES visualization type. */
+export interface TripLinesOptions {
+  lineColor?: number | string;         // Default or specific color for base lines
+  lineThickness?: number;        // Thickness for base lines
+  animatedParticle?: boolean;      // Enable/disable particle animation
+  particleColor?: number | string; // Color for animated particles
+  particleThickness?: number;    // Thickness for animated particles
+  animationSpeed?: number;       // Factor to control animation speed (e.g., 0.0001 is default)
+  drawOriginMarker?: boolean;    // Control visibility of origin markers for this set
+  drawDestinationMarker?: boolean; // Control visibility of destination markers for this set
+  markerColor?: number | string;   // Color for associated markers
+  markerRadius?: number;         // Radius for associated markers
+  markersClickable?: boolean;    // Are markers associated with these trips clickable?
+}
+
+// --- Location Marker Specific Types (Example for future expansion) ---
+
+/** Data for a single standalone location marker. */
+export interface LocationMarkerData {
+  id: string | number; // Unique ID for this specific marker
+  coordinates: LngLat;
+  name: string;
+  properties?: Record<string, any>; // Optional arbitrary data for popup content
+  // Other properties like value, category, etc.
+}
+
+/** Options specific to the LOCATION_MARKERS visualization type. */
+export interface LocationMarkerOptions {
+  markerColor?: number | string;    // Color for the visible disk
+  markerRadius?: number;          // Radius of the visible disk
+  markerOpacity?: number;         // Opacity of the visible disk
+  outlineColor?: number | string;   // Color of the disk outline
+  outlineThickness?: number;      // Thickness of the outline (if applicable, might need specific line type)
+  clickable?: boolean;            // Is this set of markers clickable?
+  popupContent?: (data: LocationMarkerData) => string; // Function to generate HTML string for popup
+  // billboard?: boolean; // Should markers always face camera (for 3D shapes, disks are usually flat on map)
+}
+
+
+// --- Base Visual Component Interfaces ---
+
+/** Base options applicable to any visual component. */
+export interface BaseVisualComponentOptions {
+  id: string; // Unique ID for this visualization layer/component
+  visible?: boolean; // Initial visibility state
+}
+
+/**
+ * Base interface for a visual component. Specific components extend this.
+ * Uses a discriminated union based on the 'type' property.
+ */
+interface BaseVisualComponent<Type extends VisualComponentType, Data, Options> extends BaseVisualComponentOptions {
+  type: Type;
+  data: Data;
+  options?: Options;
+}
+
+// --- Concrete Visual Component Types (Discriminated Union) ---
+
+/** Visual component definition for drawing Trip Lines. */
+export type TripLinesVisualComponent = BaseVisualComponent<
+  VisualComponentType.TRIP_LINES,
+  TripData[], // Data is an array of TripData objects
+  TripLinesOptions // Specific options for trip lines
+>;
+
+/** Visual component definition for drawing Location Markers. */
+export type LocationMarkerVisualComponent = BaseVisualComponent<
+  VisualComponentType.LOCATION_MARKERS,
+  LocationMarkerData[], // Data is an array of LocationMarkerData
+  LocationMarkerOptions // Specific options for markers
+>;
+
+
+/** The main type representing any visual component the library can handle. */
+export type VisualComponent =
+  | TripLinesVisualComponent
+  | LocationMarkerVisualComponent; // Add other types here later
+  // | HeatmapVisualComponent // Example
+
+
+// --- Internal Library Types (Not typically used by the library consumer) ---
+
+/** Internal representation of a unique location point derived from visualizations. */
+export interface InternalLocationInfo {
+  key: string; // Unique key based on lng/lat
+  coordinates: LngLat;
+  name: string;
+  // References to associated VisualComponent IDs?
+  // References to created 3D objects (marker, click plate)?
+  threeDObjects?: {
+      markerFill?: THREE.Mesh;
+      markerOutline?: THREE.LineSegments;
+      clickPlate?: THREE.Mesh;
+  };
+  isClickable?: boolean; // Determined by associated visualizations
+  isVisible?: boolean;   // Determined by associated visualizations
+}
+
+/** Internal structure to hold state about an active visualization. */
+export interface ActiveVisualization {
+    id: string;
+    type: VisualComponentType;
+    config: VisualComponent; // The original config object
+    threeDObjects: THREE.Object3D[]; // Array of root objects created for this vis
+    clickableObjects?: THREE.Mesh[]; // Specific objects within this vis that are targets for raycasting
+    locationKeys?: Set<string>; // Set of location keys used by this vis (for cleanup)
+    animationData?: any[]; // Specific animation state if needed
+}
+
+export interface InitialMapOptions {
+  center: LngLat;
+  zoom: number;
+  pitch: number;
+  bearing: number;
+  style?: string; // Optional, with a default in the library
+  mapContainerId: string; // ID of the HTML element for the map
+  mapboxAccessToken: string;
+} 
