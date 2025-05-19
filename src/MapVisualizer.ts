@@ -760,49 +760,83 @@ export class MapVisualizer {
         }
     }
 
-    private _populatePopupContent(): void { // Removed target parameter
+    private _populatePopupContent(): void { 
         if (!this.popupElement || !this.activePopupTarget) return;
         
-        const target = this.activePopupTarget; // Use the class member
+        const target = this.activePopupTarget; 
         let content = '';
-        const componentOpts = target.componentOptions || {};
+        const componentOpts = target.componentOptions || {}; // These are TripLinesOptions or LocationMarkerOptions
+
+        // Helper function to format property names (e.g., camelCase to Title Case)
+        const formatPropertyName = (key: string): string => {
+            const result = key.replace(/([A-Z])/g, " $1");
+            return result.charAt(0).toUpperCase() + result.slice(1);
+        };
 
         switch (target.clickContext) {
             case 'LOCATION_MARKER':
                 const locData = target.data as LocationMarkerData;
                 const locOpts = componentOpts as LocationMarkerOptions;
+                // Default title/header
+                content = `<b>${locData.name || 'Location'}</b>`;
+
                 if (locOpts.popupContent && typeof locOpts.popupContent === 'function') {
                     try { content = locOpts.popupContent(locData); } catch (e) { console.error("Error in custom popupContent for LocationMarker:", e); }
+                } else if (locOpts.popupDisplayProperties && locOpts.popupDisplayProperties.length > 0) {
+                    locOpts.popupDisplayProperties.forEach(key => {
+                        if (Object.prototype.hasOwnProperty.call(locData, key)) {
+                            content += `<br>${formatPropertyName(key)}: ${(locData as any)[key]}`;
+                        } else if (locData.properties && Object.prototype.hasOwnProperty.call(locData.properties, key)) {
+                            // Check in nested 'properties' object as well for LocationMarkerData
+                            content += `<br>${formatPropertyName(key)}: ${locData.properties[key]}`;
+                        }
+                    });
                 } else {
-                    content = `<b>${locData.name || 'Location'}</b><br>Lat: ${locData.coordinates.lat.toFixed(4)}, Lng: ${locData.coordinates.lng.toFixed(4)}`;
-                    if(locData.properties) {
-                        Object.entries(locData.properties).forEach(([key, value]) => {
-                            content += `<br>${key}: ${value}`;
-                        });
-                    }
+                    // Fallback to default basic info if no custom function or properties list
+                    content += `<br>Lat: ${locData.coordinates.lat.toFixed(4)}, Lng: ${locData.coordinates.lng.toFixed(4)}`;
+                    if (locData.id !== undefined) content += `<br>ID: ${locData.id}`;
                 }
                 break;
             case 'TRIP_ORIGIN':
                 const originTripData = target.data as TripData;
-                // const tripOptsOrigin = componentOpts as TripLinesOptions;
-                // if (tripOptsOrigin.popupContentForOrigin && typeof tripOptsOrigin.popupContentForOrigin === 'function') {
-                //    try { content = tripOptsOrigin.popupContentForOrigin(originTripData); } catch (e) { console.error("Error in custom popupContent for TripOrigin:", e); }
-                // } else {
-                    content = `<b>Origin: ${originTripData.originName || 'N/A'}</b><br>Trip ID: ${originTripData.id}`;
-                // }
+                const tripOptsOrigin = componentOpts as TripLinesOptions;
+                content = `<b>Origin: ${originTripData.originName || 'N/A'}</b>`;
+
+                if (tripOptsOrigin.popupDisplayProperties && tripOptsOrigin.popupDisplayProperties.length > 0) {
+                    tripOptsOrigin.popupDisplayProperties.forEach(key => {
+                        if (Object.prototype.hasOwnProperty.call(originTripData, key)) {
+                            content += `<br>${formatPropertyName(key)}: ${(originTripData as any)[key]}`;
+                        }
+                    });
+                } else {
+                    content += `<br>Trip ID: ${originTripData.id}`;
+                }
+                // Add LngLat for origin if no custom properties
+                if (!(tripOptsOrigin.popupDisplayProperties && tripOptsOrigin.popupDisplayProperties.length > 0)){
+                    content += `<br>Lat: ${originTripData.origin.lat.toFixed(4)}, Lng: ${originTripData.origin.lng.toFixed(4)}`;
+                }
                 break;
             case 'TRIP_DESTINATION':
                 const destTripData = target.data as TripData;
-                // const tripOptsDest = componentOpts as TripLinesOptions;
-                // if (tripOptsDest.popupContentForDestination && typeof tripOptsDest.popupContentForDestination === 'function') {
-                //    try { content = tripOptsDest.popupContentForDestination(destTripData); } catch (e) { console.error("Error in custom popupContent for TripDestination:", e); }
-                // } else {
-                    content = `<b>Destination: ${destTripData.destinationName || 'N/A'}</b><br>Trip ID: ${destTripData.id}`;
-                // }
+                const tripOptsDest = componentOpts as TripLinesOptions;
+                content = `<b>Destination: ${destTripData.destinationName || 'N/A'}</b>`;
+
+                if (tripOptsDest.popupDisplayProperties && tripOptsDest.popupDisplayProperties.length > 0) {
+                    tripOptsDest.popupDisplayProperties.forEach(key => {
+                        if (Object.prototype.hasOwnProperty.call(destTripData, key)) {
+                            content += `<br>${formatPropertyName(key)}: ${(destTripData as any)[key]}`;
+                        }
+                    });
+                } else {
+                    content += `<br>Trip ID: ${destTripData.id}`;
+                }
+                // Add LngLat for destination if no custom properties
+                if (!(tripOptsDest.popupDisplayProperties && tripOptsDest.popupDisplayProperties.length > 0)){
+                    content += `<br>Lat: ${destTripData.destination.lat.toFixed(4)}, Lng: ${destTripData.destination.lng.toFixed(4)}`;
+                }
                 break;
             default:
                 content = '<span>Unknown click target.</span>';
-                // const _exhaustiveCheck: never = target.clickContext; // For exhaustive checks
                 break;
         }
         this.popupElement.innerHTML = content;

@@ -72,6 +72,7 @@ try {
             diskOutlineColor: 0x00ff00,
             diskOutlineThickness: 5,
             disksClickable: true,
+            popupDisplayProperties: ['originName', 'destinationName'],
             //clickPlateSizeFactor: 1.5,
         }
     };

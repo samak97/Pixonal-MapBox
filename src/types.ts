@@ -56,6 +56,7 @@ export interface TripLinesOptions {
   disksClickable?: boolean;        // Are these disks clickable? Default: true if drawn
   // popupContentForOrigin?: (trip: TripData) => string; // Custom HTML content for origin popup
   // popupContentForDestination?: (trip: TripData) => string; // Custom HTML content for destination popup
+  popupDisplayProperties?: string[]; // NEW: Array of TripData property keys to show in popup
 }
 
 // --- Location Marker Specific Types (Example for future expansion) ---
@@ -78,6 +79,7 @@ export interface LocationMarkerOptions {
   outlineThickness?: number;      // Thickness for disk outlines (uses Line2, default 1-2px)
   clickable?: boolean;            // Is this set of markers clickable?
   popupContent?: (data: LocationMarkerData) => string; // Function to generate HTML string for popup
+  popupDisplayProperties?: string[]; // NEW: Array of LocationMarkerData property keys to show in popup
   // billboard?: boolean; // Should markers always face camera (for 3D shapes, disks are usually flat on map)
 }
 
