@@ -16,7 +16,7 @@ const MAPBOX_STYLE = 'mapbox://styles/mapbox/dark-v11'; // Change this line to t
 // 1. Define Initial Map Options
 const initialMapOptions: InitialMapOptions = {
     mapContainerId: 'map', // Make sure your index.html has a div with this ID
-    mapboxAccessToken: 'pk.eyJ1Ijoic2FtYWs5NyIsImEiOiJjbTl2anVmeTQwa2FpMnNzZWV1bXR2MjUzIn0.pEif7DST9_NQscf8Q3LZ5A', // Replace with your token
+    mapboxAccessToken: 'MAPBOX_TOKEN', // Replace with your token
     center: { lng: -74.006, lat: 40.7128 }, // New York City
     zoom: 10,
     pitch: 45,
