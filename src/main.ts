@@ -58,7 +58,7 @@ const sampleTripsWithVariations: TripLinesVisualComponent = {
     options: {
         lineColor: 0x2D7D7A, // Green lines
         lineThickness: 4,
-        dashed: true, // Solid lines for the original trips
+        dashed: true, // Make False for Solid lines
         dashSize: 20, // Larger dashes
         gapSize: 10, 
         animatedParticle: true,
@@ -159,12 +159,93 @@ const locationMarkers: LocationMarkerVisualComponent = {
     ],
     options: {
         markerColor: 0x00ff88,
-        markerRadius: 50,
-        markerHeight: 30, // Tall markers
+        markerRadius: 200,
+        markerHeight: 2, // Tall markers
         markerOpacity: 0.6,
         outlineColor: 0x00cc66,
         outlineThickness: 2,
         clickable: true,
+        showPinLine: true,
+        pinLineColor: 0xffffff,
+        pinLineHeight: 2000, // Much taller line
+        pinLineThickness: 1, // Thinner line
+        showLabel: true, // Enable label instead of sprite
+        labelText: (data) => data.name,
+        labelFont: '14px Arial',
+        labelBackgroundColor: 'rgba(0, 0, 0, 0.8)',
+        labelTextColor: '#ffffff',
+        showSprite: false, // Disable sprite since we're showing label
+        spriteOutlineShape: 'diamond',
+        spriteOutlineColor: 0xff6b6b,
+        spriteOutlineThickness: 2,
+        popupDisplayProperties: ['name', 'type', 'importance']
+    }
+};
+
+// Single marker with circle outline sprite
+const circleOutlineMarker: LocationMarkerVisualComponent = {
+    id: 'circle-outline-marker',
+    type: VisualComponentType.LOCATION_MARKERS,
+    data: [
+        {
+            id: 'circle-marker',
+            coordinates: { lng: -74.0059, lat: 40.7589 }, // Near Times Square
+            name: 'Circle Marker',
+            properties: { type: 'Circle Example', importance: 'High' }
+        }
+    ],
+    options: {
+        markerColor: 0xff6b6b,
+        markerRadius: 200,
+        markerHeight: 2,
+        markerOpacity: 0.6,
+        outlineColor: 0x2D7D7A,
+        outlineThickness: 2,
+        clickable: true,
+        showPinLine: true,
+        pinLineColor: 0x2D7D7A,
+        pinLineHeight: 2000,
+        pinLineThickness: 1,
+        showLabel: false,
+        showSprite: true,
+        spriteUrl: 'https://cdn-icons-png.flaticon.com/32/684/684908.png',
+        spriteOutlineShape: 'circle',
+        spriteOutlineColor: 0xffffff,
+        spriteOutlineThickness: 2,
+        popupDisplayProperties: ['name', 'type', 'importance']
+    }
+};
+
+// Single marker with square outline sprite
+const squareOutlineMarker: LocationMarkerVisualComponent = {
+    id: 'square-outline-marker',
+    type: VisualComponentType.LOCATION_MARKERS,
+    data: [
+        {
+            id: 'square-marker',
+            coordinates: { lng: -73.9876, lat: 40.7661 }, // Near Central Park
+            name: 'Square Marker',
+            properties: { type: 'Square Example', importance: 'Medium' }
+        }
+    ],
+    options: {
+        markerColor: 0x5352ed,
+        markerRadius: 200,
+        markerHeight: 2,
+        markerOpacity: 0.6,
+        outlineColor: 0x00ff88,
+        outlineThickness: 2,
+        clickable: true,
+        showPinLine: true,
+        pinLineColor: 0x00ff88,
+        pinLineHeight: 2000,
+        pinLineThickness: 1,
+        showLabel: false,
+        showSprite: true,
+        spriteUrl: 'https://cdn-icons-png.flaticon.com/32/684/684908.png',
+        spriteOutlineShape: 'diamond',
+        spriteOutlineColor: 0xffffff,
+        spriteOutlineThickness: 2,
         popupDisplayProperties: ['name', 'type', 'importance']
     }
 };
@@ -184,6 +265,8 @@ try {
              mapVisualizer.addVisualization(sampleTripsWithVariations);
              mapVisualizer.addVisualization(dashedTrips);
              mapVisualizer.addVisualization(locationMarkers);
+             mapVisualizer.addVisualization(circleOutlineMarker);
+             mapVisualizer.addVisualization(squareOutlineMarker);
              console.log('Sample trip visualization added via MapVisualizer.');
         }
     }, 2000); // Increased delay slightly to ensure map and layer are ready
@@ -221,7 +304,9 @@ controlsDiv.innerHTML = `
     <h3>Map Features Demo</h3>
     <p><strong>Blue lines:</strong> Solid lines with tall cylinders (25 units)</p>
     <p><strong>Purple lines:</strong> Dashed lines with shorter cylinders (15 units)</p>
-    <p><strong>Green markers:</strong> Standalone location markers (30 units tall)</p>
+    <p><strong>Green markers:</strong> Location markers with text labels</p>
+    <p><strong>Red marker:</strong> Single marker with circle outline sprite</p>
+    <p><strong>Purple marker:</strong> Single marker with square outline sprite</p>
     <p><strong>Click any cylinder/marker</strong> to see popup info</p>
     <button id="clear-all">Clear All</button>
     <button id="reload-demo">Reload Demo</button>
@@ -240,5 +325,7 @@ document.getElementById('reload-demo')?.addEventListener('click', () => {
         mapVisualizer.addVisualization(sampleTripsWithVariations);
         mapVisualizer.addVisualization(dashedTrips);
         mapVisualizer.addVisualization(locationMarkers);
+        mapVisualizer.addVisualization(circleOutlineMarker);
+        mapVisualizer.addVisualization(squareOutlineMarker);
     }, 500);
 });

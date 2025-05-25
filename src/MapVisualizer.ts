@@ -582,6 +582,369 @@ export class MapVisualizer {
                 if (diskElements.outlineMesh) createdSceneObjects.push(diskElements.outlineMesh);
                 if (diskElements.clickablePlateMesh) createdClickableMeshes.push(diskElements.clickablePlateMesh);
 
+                // --- Pinpoint Line ---
+                if (options.showPinLine) {
+                    const pinLineColor = options.pinLineColor !== undefined ? options.pinLineColor : 0xffffff;
+                    const pinLineHeight = options.pinLineHeight !== undefined ? options.pinLineHeight : 60;
+                    const pinLineThickness = options.pinLineThickness !== undefined ? options.pinLineThickness : 1;
+                    
+                    // Start at top of disc
+                    const start = new THREE.Vector3(worldPosition.x, worldPosition.y, worldPosition.z + defaultMarkerHeight + 1);
+                    const end = new THREE.Vector3(worldPosition.x, worldPosition.y, worldPosition.z + defaultMarkerHeight + 1 + pinLineHeight);
+                    
+                    // Use LineMaterial and LineGeometry for better thickness support
+                    const pinLineGeometry = new LineGeometry();
+                    pinLineGeometry.setPositions([start.x, start.y, start.z, end.x, end.y, end.z]);
+                    const pinLineMaterial = new LineMaterial({
+                        color: new THREE.Color(pinLineColor),
+                        linewidth: pinLineThickness,
+                        resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
+                        dashed: false,
+                        opacity: 1.0,
+                        transparent: false,
+                        depthTest: false
+                    });
+                    const pinLine = new Line2(pinLineGeometry, pinLineMaterial);
+                    pinLine.computeLineDistances();
+                    this.scene?.add(pinLine);
+                    createdSceneObjects.push(pinLine);
+                    
+                    console.log('Pin line created for marker', locationData.id, 'from', start, 'to', end, 'with thickness', pinLineThickness, 'and height', pinLineHeight);
+                }
+
+                // --- Validation: Only one of label or sprite should be enabled ---
+                if (options.showLabel && options.showSprite) {
+                    console.warn(`Location marker ${locationData.id}: Both showLabel and showSprite are enabled. Only sprite will be shown. Please enable only one.`);
+                }
+
+                // --- Label at End of Pin (only if sprite is not enabled) ---
+                if (options.showLabel && !options.showSprite) {
+                    const labelText = typeof options.labelText === 'function' 
+                        ? options.labelText(locationData) 
+                        : options.labelText || locationData.name || 'Label';
+                    const labelFont = options.labelFont || '32px Arial';
+                    const labelBackgroundColor = options.labelBackgroundColor || 'rgba(0, 0, 0, 0.8)';
+                    const labelTextColor = options.labelTextColor || '#ffffff';
+                    
+                    // Create high-resolution canvas for better text quality
+                    const canvas = document.createElement('canvas');
+                    const context = canvas.getContext('2d')!;
+                    const pixelRatio = window.devicePixelRatio || 1;
+                    
+                    // Set font for measurement
+                    context.font = labelFont;
+                    const textMetrics = context.measureText(labelText);
+                    const textWidth = textMetrics.width;
+                    const textHeight = 40;
+                    
+                    // Set canvas size with padding and high DPI
+                    const padding = 16;
+                    const canvasWidth = (textWidth + padding * 2) * pixelRatio;
+                    const canvasHeight = (textHeight + padding * 2) * pixelRatio;
+                    
+                    canvas.width = canvasWidth;
+                    canvas.height = canvasHeight;
+                    
+                    // Scale context for high DPI
+                    context.scale(pixelRatio, pixelRatio);
+                    
+                    // Enable text smoothing
+                    context.imageSmoothingEnabled = true;
+                    
+                    // Draw background
+                    context.fillStyle = labelBackgroundColor;
+                    context.fillRect(0, 0, textWidth + padding * 2, textHeight + padding * 2);
+                    
+                    // Draw text with better quality
+                    context.font = labelFont;
+                    context.fillStyle = labelTextColor;
+                    context.textAlign = 'center';
+                    context.textBaseline = 'middle';
+                    context.fillText(labelText, (textWidth + padding * 2) / 2, (textHeight + padding * 2) / 2);
+                    
+                    // Create texture and material
+                    const texture = new THREE.CanvasTexture(canvas);
+                    texture.generateMipmaps = false;
+                    texture.minFilter = THREE.LinearFilter;
+                    texture.magFilter = THREE.LinearFilter;
+                    const labelMaterial = new THREE.MeshBasicMaterial({ 
+                        map: texture,
+                        transparent: true,
+                        side: THREE.DoubleSide
+                    });
+                    
+                    // Position at end of pin line
+                    const pinLineHeight = options.pinLineHeight !== undefined ? options.pinLineHeight : 60;
+                    
+                    // Scale the sprite proportionally to pin line height (35% of pin height - much bigger labels)
+                    const labelScale = pinLineHeight * 0.35; // 35% of pin line height (was 20%)
+                    const labelSprite = new THREE.Mesh(
+                        new THREE.PlaneGeometry(labelScale, labelScale * (canvasHeight / canvasWidth)), 
+                        labelMaterial
+                    );
+                    labelSprite.name = `label-${locationData.id}`; // Add name for debugging
+                    
+                    labelSprite.position.set(
+                        worldPosition.x, 
+                        worldPosition.y, 
+                        worldPosition.z + defaultMarkerHeight + 1 + pinLineHeight + 10
+                    );
+                    
+                    labelSprite.scale.set(1, 1, 1);
+                    
+                    // Rotate to stand vertically (this is what we need for standing labels)
+                    labelSprite.rotation.x = Math.PI / 2;
+                    
+                    this.scene?.add(labelSprite);
+                    createdSceneObjects.push(labelSprite);
+                    
+                    console.log('Label created for marker', locationData.id, 'with text:', labelText, 'and scale:', labelScale);
+                }
+
+                // --- Sprite at End of Pin ---
+                if (options.showSprite && options.spriteUrl) {
+                    const spriteOutlineShape = options.spriteOutlineShape || 'circle';
+                    const spriteOutlineColor = options.spriteOutlineColor !== undefined ? options.spriteOutlineColor : 0xffffff;
+                    const spriteOutlineThickness = options.spriteOutlineThickness !== undefined ? options.spriteOutlineThickness : 2;
+                    
+                    // Load sprite texture
+                    const textureLoader = new THREE.TextureLoader();
+                    textureLoader.load(
+                        options.spriteUrl,
+                        (texture) => {
+                            // Position at end of pin line
+                            const pinLineHeight = options.pinLineHeight !== undefined ? options.pinLineHeight : 60;
+                            
+                            // Scale the sprite proportionally to pin line height (15% of pin height)
+                            const spriteSize = pinLineHeight * 0.15; // 15% of pin line height
+                            console.log('SPRITE SIZE CALCULATION:', spriteSize, 'from pinLineHeight:', pinLineHeight);
+                            
+                            // Create sprite material
+                            const spriteMaterial = new THREE.MeshBasicMaterial({ 
+                                map: texture, 
+                                transparent: true,
+                                side: THREE.DoubleSide
+                            });
+                            
+                            // Use PlaneGeometry for proper 3D rotation (sprites can't stand vertically)
+                            const spriteGeometry = new THREE.PlaneGeometry(spriteSize, spriteSize);
+                            const sprite = new THREE.Mesh(spriteGeometry, spriteMaterial);
+                            sprite.name = `sprite-${locationData.id}`; // Add name for debugging
+                            
+                            sprite.position.set(
+                                worldPosition.x, 
+                                worldPosition.y, 
+                                worldPosition.z + defaultMarkerHeight + 1 + pinLineHeight + 5
+                            );
+                            
+                            sprite.scale.set(1, 1, 1);
+                            
+                            // Rotate to stand vertically (this is what we need for standing sprites)
+                            sprite.rotation.x = Math.PI / 2;
+                            
+                            this.scene?.add(sprite);
+                            createdSceneObjects.push(sprite);
+                            
+                            // Create outline shape around sprite
+                            const outlineSize = spriteSize * 2.0; // Much bigger - 2x sprite size instead of 1.5x
+                            let outlinePoints: number[] = [];
+                            
+                            switch (spriteOutlineShape) {
+                                case 'square':
+                                    // Create a rounded square with very smooth corners
+                                    const squareRadius = (outlineSize * 0.8) / 2; // Make square 20% smaller
+                                    const cornerRadius = squareRadius * 0.3; // Much larger corner radius (30% of square radius)
+                                    const squareSegments = 64; // Many more segments for ultra-smooth appearance
+                                    
+                                    // Define the four corner centers for the rounded square
+                                    const cornerCenters = [
+                                        { x: squareRadius - cornerRadius, y: squareRadius - cornerRadius },   // Top-right
+                                        { x: -squareRadius + cornerRadius, y: squareRadius - cornerRadius },  // Top-left
+                                        { x: -squareRadius + cornerRadius, y: -squareRadius + cornerRadius }, // Bottom-left
+                                        { x: squareRadius - cornerRadius, y: -squareRadius + cornerRadius }   // Bottom-right
+                                    ];
+                                    
+                                    // Generate points for each rounded corner
+                                    for (let i = 0; i < cornerCenters.length; i++) {
+                                        const center = cornerCenters[i];
+                                        const startAngle = i * Math.PI / 2; // 0, π/2, π, 3π/2
+                                        
+                                        // Generate arc points for this corner
+                                        for (let j = 0; j <= squareSegments / 4; j++) {
+                                            const angle = startAngle + (j / (squareSegments / 4)) * (Math.PI / 2);
+                                            const x = center.x + Math.cos(angle) * cornerRadius;
+                                            const y = center.y + Math.sin(angle) * cornerRadius;
+                                            outlinePoints.push(x, y, 0);
+                                        }
+                                    }
+                                    // Close the shape by connecting back to the first point
+                                    if (outlinePoints.length >= 3) {
+                                        outlinePoints.push(outlinePoints[0], outlinePoints[1], outlinePoints[2]);
+                                    }
+                                    break;
+                                    
+                                case 'diamond':
+                                    // Create a diamond (rotated square) with rounded corners
+                                    const diamondRadius = outlineSize / 2;
+                                    const diamondCornerRadius = diamondRadius * 0.25; // Slightly smaller corner radius for diamond
+                                    const diamondSegments = 64; // Many segments for smooth curves
+                                    
+                                    // Define the four diamond vertices (rotated 45 degrees from square)
+                                    const diamondVertices = [
+                                        { x: 0, y: diamondRadius },           // Top
+                                        { x: -diamondRadius, y: 0 },          // Left  
+                                        { x: 0, y: -diamondRadius },          // Bottom
+                                        { x: diamondRadius, y: 0 }            // Right
+                                    ];
+                                    
+                                    // Generate smooth diamond with rounded corners
+                                    for (let i = 0; i < diamondVertices.length; i++) {
+                                        const current = diamondVertices[i];
+                                        const next = diamondVertices[(i + 1) % diamondVertices.length];
+                                        const prev = diamondVertices[(i - 1 + diamondVertices.length) % diamondVertices.length];
+                                        
+                                        // Calculate vectors from current vertex to adjacent vertices
+                                        const toPrev = { x: prev.x - current.x, y: prev.y - current.y };
+                                        const toNext = { x: next.x - current.x, y: next.y - current.y };
+                                        
+                                        // Normalize vectors
+                                        const toPrevLen = Math.sqrt(toPrev.x * toPrev.x + toPrev.y * toPrev.y);
+                                        const toNextLen = Math.sqrt(toNext.x * toNext.x + toNext.y * toNext.y);
+                                        toPrev.x /= toPrevLen; toPrev.y /= toPrevLen;
+                                        toNext.x /= toNextLen; toNext.y /= toNextLen;
+                                        
+                                        // Calculate rounded corner points
+                                        const cornerDist = diamondRadius * 0.2; // Distance from vertex to start/end of curve
+                                        const startPoint = {
+                                            x: current.x + toPrev.x * cornerDist,
+                                            y: current.y + toPrev.y * cornerDist
+                                        };
+                                        const endPoint = {
+                                            x: current.x + toNext.x * cornerDist,
+                                            y: current.y + toNext.y * cornerDist
+                                        };
+                                        
+                                        // Generate arc between start and end points
+                                        const segmentsPerCorner = Math.floor(diamondSegments / 4);
+                                        for (let j = 0; j <= segmentsPerCorner; j++) {
+                                            const t = j / segmentsPerCorner;
+                                            
+                                            // Use quadratic bezier curve for smooth corner
+                                            const controlPoint = current; // Vertex as control point
+                                            const x = (1 - t) * (1 - t) * startPoint.x + 2 * (1 - t) * t * controlPoint.x + t * t * endPoint.x;
+                                            const y = (1 - t) * (1 - t) * startPoint.y + 2 * (1 - t) * t * controlPoint.y + t * t * endPoint.y;
+                                            
+                                            outlinePoints.push(x, y, 0);
+                                        }
+                                    }
+                                    // Close the shape by connecting back to the first point
+                                    if (outlinePoints.length >= 3) {
+                                        outlinePoints.push(outlinePoints[0], outlinePoints[1], outlinePoints[2]);
+                                    }
+                                    break;
+                                    
+                                case 'triangle':
+                                    // Create a proper equilateral triangle with rounded corners
+                                    const triangleRadius = outlineSize / 2;
+                                    const triangleSegments = 64; // Many segments for smooth curves
+                                    const cornerRoundness = 0.25; // How much to round the corners (0 = sharp, 1 = very round)
+                                    
+                                    // Define the three vertices of an equilateral triangle (pointing up)
+                                    const triangleVertices = [
+                                        { x: 0, y: triangleRadius },                                    // Top vertex
+                                        { x: -triangleRadius * Math.sin(2 * Math.PI / 3), y: triangleRadius * Math.cos(2 * Math.PI / 3) }, // Bottom left
+                                        { x: triangleRadius * Math.sin(2 * Math.PI / 3), y: triangleRadius * Math.cos(2 * Math.PI / 3) }   // Bottom right
+                                    ];
+                                    
+                                    // Generate smooth triangle with rounded corners
+                                    for (let i = 0; i < triangleVertices.length; i++) {
+                                        const current = triangleVertices[i];
+                                        const next = triangleVertices[(i + 1) % triangleVertices.length];
+                                        const prev = triangleVertices[(i - 1 + triangleVertices.length) % triangleVertices.length];
+                                        
+                                        // Calculate vectors from current vertex to adjacent vertices
+                                        const toPrev = { x: prev.x - current.x, y: prev.y - current.y };
+                                        const toNext = { x: next.x - current.x, y: next.y - current.y };
+                                        
+                                        // Normalize vectors
+                                        const toPrevLen = Math.sqrt(toPrev.x * toPrev.x + toPrev.y * toPrev.y);
+                                        const toNextLen = Math.sqrt(toNext.x * toNext.x + toNext.y * toNext.y);
+                                        toPrev.x /= toPrevLen; toPrev.y /= toPrevLen;
+                                        toNext.x /= toNextLen; toNext.y /= toNextLen;
+                                        
+                                        // Calculate rounded corner points
+                                        const cornerDist = triangleRadius * cornerRoundness;
+                                        const startPoint = {
+                                            x: current.x + toPrev.x * cornerDist,
+                                            y: current.y + toPrev.y * cornerDist
+                                        };
+                                        const endPoint = {
+                                            x: current.x + toNext.x * cornerDist,
+                                            y: current.y + toNext.y * cornerDist
+                                        };
+                                        
+                                                                                 // Generate arc between start and end points
+                                         const segmentsPerCorner = Math.floor(triangleSegments / 3);
+                                         for (let j = 0; j <= segmentsPerCorner; j++) {
+                                             const t = j / segmentsPerCorner;
+                                             
+                                             // Use quadratic bezier curve for smooth corner
+                                             const controlPoint = current; // Vertex as control point
+                                             const x = (1 - t) * (1 - t) * startPoint.x + 2 * (1 - t) * t * controlPoint.x + t * t * endPoint.x;
+                                             const y = (1 - t) * (1 - t) * startPoint.y + 2 * (1 - t) * t * controlPoint.y + t * t * endPoint.y;
+                                             
+                                             outlinePoints.push(x, y, 0);
+                                         }
+                                     }
+                                     // Close the shape by connecting back to the first point
+                                     if (outlinePoints.length >= 3) {
+                                         outlinePoints.push(outlinePoints[0], outlinePoints[1], outlinePoints[2]);
+                                     }
+                                     break;
+                                    
+                                case 'circle':
+                                default:
+                                    // Circle outline points (circumference only) - make it smaller
+                                    const circleRadius = (outlineSize * 0.8) / 2; // Make circle 20% smaller
+                                    const circleSegments = 64;
+                                    for (let i = 0; i <= circleSegments; i++) {
+                                        const angle = (i / circleSegments) * Math.PI * 2;
+                                        const x = Math.cos(angle) * circleRadius;
+                                        const y = Math.sin(angle) * circleRadius;
+                                        outlinePoints.push(x, y, 0);
+                                    }
+                                    break;
+                            }
+                            
+                            if (outlinePoints.length > 0) {
+                                const outlineLineGeometry = new LineGeometry();
+                                outlineLineGeometry.setPositions(outlinePoints);
+                                const outlineLineMaterial = new LineMaterial({
+                                    color: new THREE.Color(options.pinLineColor !== undefined ? options.pinLineColor : 0xffffff), // Use pin line color
+                                    linewidth: spriteOutlineThickness,
+                                    resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
+                                    transparent: true,
+                                    opacity: 0.8,
+                                    dashed: false,
+                                });
+                                const outlineLine = new Line2(outlineLineGeometry, outlineLineMaterial);
+                                outlineLine.computeLineDistances();
+                                outlineLine.position.copy(sprite.position);
+                                outlineLine.position.z -= 1; // Slightly behind sprite
+                                outlineLine.rotation.x = Math.PI / 2; // Rotate outline 90 degrees to match sprite
+                                this.scene?.add(outlineLine);
+                                createdSceneObjects.push(outlineLine);
+                            }
+                            
+                            console.log('Sprite created for marker', locationData.id, 'with outline shape:', spriteOutlineShape);
+                        },
+                        undefined,
+                        (error) => {
+                            console.error('Error loading sprite texture for marker', locationData.id, ':', error);
+                        }
+                    );
+                }
+
             } catch (error) {
                 console.error(`Error processing location marker ${locationData.id} for component ${component.id}:`, error);
             }
@@ -615,6 +978,7 @@ export class MapVisualizer {
         }
 
         this.animatedParticles = this.animatedParticles.filter(p => !p.id.startsWith(`${id}_`));
+        
         this.activeVisualizations.delete(id);
         console.log(`MapVisualizer: Visualization '${id}' removed. ${this.allClickableObjects.length} total clickable objects, ${this.animatedParticles.length} animated particles remaining.`);
 
@@ -635,7 +999,7 @@ export class MapVisualizer {
             console.warn("MapVisualizer: Scene not available, cannot clear objects properly.");
             this.activeVisualizations.clear();
             this.animatedParticles = [];
-            this.allClickableObjects = [];
+            this.allClickableObjects = []; // Clear all clickable objects
             return;
         }
         this.activeVisualizations.forEach(vis => {
@@ -685,7 +1049,7 @@ export class MapVisualizer {
         this.activeVisualizations.clear();
         this.locations.clear();
         this.animatedParticles = [];
-        this.allClickableObjects = [];
+        this.allClickableObjects = []; // Clear all clickable objects
         this.activePopupTarget = null;
         console.log("MapVisualizer: Destroyed.");
     }

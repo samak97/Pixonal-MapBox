@@ -80,16 +80,38 @@ export interface LocationMarkerData {
 
 /** Options specific to the LOCATION_MARKERS visualization type. */
 export interface LocationMarkerOptions {
-  markerColor?: number | string;    // Color for the visible disk
-  markerRadius?: number;          // Radius of the visible disk
-  markerHeight?: number;          // NEW: Height of the marker cylinders. Default: 10 (world units)
-  markerOpacity?: number;         // Opacity of the visible disk
-  outlineColor?: number | string;   // Color of the disk outline
-  outlineThickness?: number;      // Thickness for disk outlines (uses Line2, default 1-2px)
-  
-  clickable?: boolean;            // Is this set of markers clickable?
-  popupContent?: (data: LocationMarkerData) => string; // Function to generate HTML string for popup
-  popupDisplayProperties?: string[]; // NEW: Array of LocationMarkerData property keys to show in popup
+  markerColor?: number | string;
+  markerRadius?: number;
+  markerHeight?: number;
+  markerOpacity?: number;
+  outlineColor?: number | string;
+  outlineThickness?: number;
+  clickable?: boolean;
+
+  // Pinpoint line
+  showPinLine?: boolean;
+  pinLineColor?: number | string;
+  pinLineHeight?: number;
+  pinLineThickness?: number;
+
+  // Label at the end of the pin
+  showLabel?: boolean;
+  labelText?: string | ((data: LocationMarkerData) => string);
+  labelFont?: string;
+  labelBackgroundColor?: string;
+  labelTextColor?: string;
+
+  // Sprite image at the end of the pin
+  // Note: Only one of showLabel or showSprite should be true at a time
+  showSprite?: boolean;
+  spriteUrl?: string;
+      spriteOutlineShape?: 'circle' | 'square' | 'triangle' | 'diamond';
+  spriteOutlineColor?: number | string;
+  spriteOutlineThickness?: number;
+
+  // Popup configuration
+  popupContent?: (data: LocationMarkerData) => string;
+  popupDisplayProperties?: string[];
 }
 
 
