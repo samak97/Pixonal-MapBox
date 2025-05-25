@@ -94,3 +94,11 @@ button:focus-visible {
     background-color: #f9f9f9;
   }
 }
+
+#map-gradient-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: 10;
+  background: radial-gradient(ellipse at 50% 30%, rgba(0, 80, 160, 0.22) 0%, rgba(0, 40, 80, 0.38) 70%, rgba(0,0,0,0.65) 100%);
+}

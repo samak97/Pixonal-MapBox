@@ -39,14 +39,19 @@ interface ClickableDiskUserData {
 interface DiskCreationOptions {
     worldPosition: THREE.Vector3;
     radius: number;
+    height?: number;
     fillColor: THREE.Color;
     fillOpacity: number;
     outlineColor: THREE.Color;
     outlineThickness: number;
+    // Inner disc (top face)
+    innerDiscRadiusFactor?: number;
+    innerDiscColor?: THREE.Color;
+    innerDiscOpacity?: number;
     isClickable: boolean;
     clickPlateSizeFactor: number;
     userDataForClickPlate: ClickableDiskUserData;
-    baseZOffset?: number; // To prevent Z-fighting
+    baseZOffset?: number;
 }
 
 export class MapVisualizer {
@@ -379,12 +384,16 @@ export class MapVisualizer {
 
         const defaultLineColor = 0x007bff;
         const defaultLineThickness = 1;
+        const defaultDashed = opts.dashed !== undefined ? opts.dashed : false; // NEW: Default to solid lines
+        const defaultDashSize = opts.dashSize !== undefined ? opts.dashSize : 3; // NEW: Default dash size
+        const defaultGapSize = opts.gapSize !== undefined ? opts.gapSize : 1; // NEW: Default gap size
         const defaultAnimatedParticle = false;
         const defaultParticleColor = 0xffffff;
         const defaultParticleThickness = 2;
         const defaultAnimationSpeed = 0.0001; 
         const particleSegmentLength = 50; 
         const defaultDiskRadius = opts.diskRadius !== undefined ? opts.diskRadius : 50;
+        const defaultDiskHeight = opts.diskHeight !== undefined ? opts.diskHeight : 10; // NEW: Default disk height
         const defaultDiskColor = new THREE.Color(opts.diskColor !== undefined ? opts.diskColor : 0x00ccff); // Default to a cyan like color
         const defaultDiskOpacity = opts.diskOpacity !== undefined ? opts.diskOpacity : 0.7;
         const defaultDiskOutlineColor = new THREE.Color(opts.diskOutlineColor !== undefined ? opts.diskOutlineColor : defaultDiskColor.clone().multiplyScalar(0.7));
@@ -417,7 +426,11 @@ export class MapVisualizer {
                     color: new THREE.Color(opts.lineColor !== undefined ? opts.lineColor : defaultLineColor),
                     linewidth: opts.lineThickness !== undefined ? opts.lineThickness : defaultLineThickness,
                     resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
-                    dashed: false, opacity: 0.8, transparent: true,
+                    dashed: defaultDashed, // NEW: Use the dashed option
+                    dashSize: defaultDashSize, // NEW: Set dash size
+                    gapSize: defaultGapSize, // NEW: Set gap size
+                    opacity: 0.8, 
+                    transparent: true,
                 });
                 const baseLine = new Line2(lineGeometry, lineMaterial);
                 baseLine.computeLineDistances();
@@ -458,10 +471,14 @@ export class MapVisualizer {
                     const originDiskElements = this._createDiskVisualization({
                         worldPosition: startPos,
                         radius: defaultDiskRadius,
+                        height: defaultDiskHeight,
                         fillColor: new THREE.Color(opts.originDiskColor !== undefined ? opts.originDiskColor : defaultDiskColor),
                         fillOpacity: defaultDiskOpacity,
                         outlineColor: defaultDiskOutlineColor,
                         outlineThickness: defaultDiskOutlineThickness,
+                        innerDiscRadiusFactor: opts.innerDiscRadiusFactor,
+                        innerDiscColor: opts.innerDiscColor ? new THREE.Color(opts.innerDiscColor) : undefined,
+                        innerDiscOpacity: opts.innerDiscOpacity,
                         isClickable: defaultDisksClickable,
                         clickPlateSizeFactor: 1.5,
                         userDataForClickPlate: {
@@ -474,6 +491,7 @@ export class MapVisualizer {
                     });
                     createdThreeObjects.push(originDiskElements.fillMesh);
                     if (originDiskElements.outlineMesh) createdThreeObjects.push(originDiskElements.outlineMesh);
+                    if (originDiskElements.innerDiscMesh) createdThreeObjects.push(originDiskElements.innerDiscMesh);
                     if (originDiskElements.clickablePlateMesh) {
                         createdClickableMeshes.push(originDiskElements.clickablePlateMesh);
                     }
@@ -485,10 +503,14 @@ export class MapVisualizer {
                     const destDiskElements = this._createDiskVisualization({
                         worldPosition: endPos,
                         radius: defaultDiskRadius,
+                        height: defaultDiskHeight,
                         fillColor: new THREE.Color(opts.destinationDiskColor !== undefined ? opts.destinationDiskColor : defaultDiskColor),
                         fillOpacity: defaultDiskOpacity,
                         outlineColor: defaultDiskOutlineColor,
                         outlineThickness: defaultDiskOutlineThickness,
+                        innerDiscRadiusFactor: opts.innerDiscRadiusFactor,
+                        innerDiscColor: opts.innerDiscColor ? new THREE.Color(opts.innerDiscColor) : undefined,
+                        innerDiscOpacity: opts.innerDiscOpacity,
                         isClickable: defaultDisksClickable,
                         clickPlateSizeFactor: 1.5,
                         userDataForClickPlate: {
@@ -501,6 +523,7 @@ export class MapVisualizer {
                     });
                     createdThreeObjects.push(destDiskElements.fillMesh);
                     if (destDiskElements.outlineMesh) createdThreeObjects.push(destDiskElements.outlineMesh);
+                    if (destDiskElements.innerDiscMesh) createdThreeObjects.push(destDiskElements.innerDiscMesh);
                     if (destDiskElements.clickablePlateMesh) {
                         createdClickableMeshes.push(destDiskElements.clickablePlateMesh);
                     }
@@ -526,6 +549,7 @@ export class MapVisualizer {
 
         const defaultMarkerColor = new THREE.Color(options.markerColor !== undefined ? options.markerColor : 0x00ff00);
         const defaultMarkerRadius = options.markerRadius !== undefined ? options.markerRadius : 50;
+        const defaultMarkerHeight = options.markerHeight !== undefined ? options.markerHeight : 10; // NEW: Default marker height
         const defaultMarkerOpacity = options.markerOpacity !== undefined ? options.markerOpacity : 0.6;
         const defaultOutlineColor = new THREE.Color(options.outlineColor !== undefined ? options.outlineColor : defaultMarkerColor.clone().multiplyScalar(0.7));
         const defaultOutlineThickness = options.outlineThickness !== undefined ? options.outlineThickness : 1; // Default thickness
@@ -537,6 +561,7 @@ export class MapVisualizer {
                 const diskElements = this._createDiskVisualization({
                     worldPosition: worldPosition,
                     radius: defaultMarkerRadius,
+                    height: defaultMarkerHeight,
                     fillColor: defaultMarkerColor,
                     fillOpacity: defaultMarkerOpacity,
                     outlineColor: defaultOutlineColor,
@@ -580,16 +605,7 @@ export class MapVisualizer {
 
         visToRemove.threeDObjects.forEach(obj => {
             this.scene!.remove(obj); 
-            if ((obj as any).geometry) {
-                (obj as any).geometry.dispose();
-            }
-            if ((obj as any).material) {
-                if (Array.isArray((obj as any).material)) {
-                    (obj as any).material.forEach((m: THREE.Material) => m.dispose());
-                } else {
-                    (obj as any).material.dispose();
-                }
-            }
+            this._disposeObjectTree(obj); // NEW: Use recursive disposal
         });
 
         if (visToRemove.clickableObjects && visToRemove.clickableObjects.length > 0) {
@@ -625,16 +641,7 @@ export class MapVisualizer {
         this.activeVisualizations.forEach(vis => {
             vis.threeDObjects.forEach(obj => {
                 this.scene!.remove(obj); // Scene is checked
-                if ((obj as any).geometry) {
-                    (obj as any).geometry.dispose();
-                }
-                if ((obj as any).material) {
-                    if (Array.isArray((obj as any).material)) {
-                        (obj as any).material.forEach((m: THREE.Material) => m.dispose());
-                    } else {
-                        (obj as any).material.dispose();
-                    }
-                }
+                this._disposeObjectTree(obj); // NEW: Use recursive disposal
             });
         });
         this.activeVisualizations.clear();
@@ -1010,6 +1017,7 @@ export class MapVisualizer {
         fillMesh: THREE.Mesh;
         outlineMesh?: THREE.Object3D;
         clickablePlateMesh?: THREE.Mesh;
+        innerDiscMesh?: THREE.Mesh;
     } {
         if (!this.scene) throw new Error("Scene not initialized in _createDiskVisualization");
 
@@ -1017,13 +1025,20 @@ export class MapVisualizer {
             fillMesh: THREE.Mesh;
             outlineMesh?: THREE.Object3D;
             clickablePlateMesh?: THREE.Mesh;
+            innerDiscMesh?: THREE.Mesh;
         } = {} as any; 
 
         const zOffset = options.baseZOffset !== undefined ? options.baseZOffset : 1;
         const diskSegments = 32;
+        const height = options.height !== undefined ? options.height : 0;
 
-        // Visible Fill
-        const fillGeometry = new THREE.CircleGeometry(options.radius, diskSegments);
+        // Main fill
+        let fillGeometry: THREE.BufferGeometry;
+        if (height > 0) {
+            fillGeometry = new THREE.CylinderGeometry(options.radius, options.radius, height, diskSegments);
+        } else {
+            fillGeometry = new THREE.CircleGeometry(options.radius, diskSegments);
+        }
         const fillMaterial = new THREE.MeshBasicMaterial({
             color: options.fillColor,
             side: THREE.DoubleSide,
@@ -1031,48 +1046,90 @@ export class MapVisualizer {
             transparent: options.fillOpacity < 1.0,
         });
         const fillMesh = new THREE.Mesh(fillGeometry, fillMaterial);
-        fillMesh.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset);
+        if (height > 0) {
+            fillMesh.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset + height / 2);
+            fillMesh.rotation.x = Math.PI / 2;
+        } else {
+            fillMesh.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset);
+        }
         this.scene.add(fillMesh);
         createdElements.fillMesh = fillMesh;
 
-        // --- MODIFIED: Visible Outline using Line2 for thickness ---
-        const outlinePoints: number[] = [];
-        const positions = fillGeometry.attributes.position;
-        // CircleGeometry vertices are ordered, forming a loop. We need to connect the last to the first for LineGeometry.
-        for (let i = 0; i < positions.count; i++) {
-            outlinePoints.push(positions.getX(i), positions.getY(i), positions.getZ(i));
-        }
-        // Close the loop by adding the first point again at the end of the sequence for LineGeometry
-        if (positions.count > 0) {
-            outlinePoints.push(positions.getX(0), positions.getY(0), positions.getZ(0));
-        }
-
-        if (outlinePoints.length > 0) {
-            const outlineLineGeometry = new LineGeometry();
-            outlineLineGeometry.setPositions(outlinePoints);
-
-            const outlineLineMaterial = new LineMaterial({
-                color: options.outlineColor.getHex(), // LineMaterial constructor expects hex color
-                linewidth: options.outlineThickness, // User-defined thickness
+        // Outline (top only for thick discs)
+        if (height > 0) {
+            const outlineGroup = new THREE.Group();
+            const topCirclePoints: number[] = [];
+            for (let i = 0; i <= diskSegments; i++) {
+                const angle = (i / diskSegments) * Math.PI * 2;
+                const x = Math.cos(angle) * options.radius;
+                const y = Math.sin(angle) * options.radius;
+                topCirclePoints.push(x, y, 0); 
+            }
+            const topOutlineGeometry = new LineGeometry();
+            topOutlineGeometry.setPositions(topCirclePoints);
+            const topOutlineMaterial = new LineMaterial({
+                color: options.outlineColor.getHex(),
+                linewidth: options.outlineThickness,
                 resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
                 transparent: true,
-                opacity: options.fillOpacity, // Or a separate outlineOpacity option
+                opacity: options.fillOpacity,
                 dashed: false,
             });
+            const topOutline = new Line2(topOutlineGeometry, topOutlineMaterial);
+            topOutline.computeLineDistances();
+            topOutline.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset + height);
+            outlineGroup.add(topOutline);
+            this.scene.add(outlineGroup);
+            createdElements.outlineMesh = outlineGroup;
 
-            const outlineFatLine = new Line2(outlineLineGeometry, outlineLineMaterial);
-            outlineFatLine.computeLineDistances(); // Important for Line2
-            outlineFatLine.position.copy(fillMesh.position); // Position it with the fill mesh
-            // No rotation needed if CircleGeometry is in XY plane and fillMesh is not rotated.
-            this.scene.add(outlineFatLine);
-            createdElements.outlineMesh = outlineFatLine;
+            // --- Inner Disc (top face) ---
+            const innerDiscRadius = options.innerDiscRadiusFactor !== undefined ? options.radius * options.innerDiscRadiusFactor : options.radius * 0.1;
+            const innerDiscColor = options.innerDiscColor || new THREE.Color(0xffffff);
+            const innerDiscOpacity = options.innerDiscOpacity !== undefined ? options.innerDiscOpacity : 1.0;
+            const innerDiscGeometry = new THREE.CircleGeometry(innerDiscRadius, diskSegments);
+            const innerDiscMaterial = new THREE.MeshBasicMaterial({
+                color: innerDiscColor,
+                side: THREE.DoubleSide,
+                opacity: innerDiscOpacity,
+                transparent: innerDiscOpacity < 1.0,
+                depthWrite: false
+            });
+            const innerDiscMesh = new THREE.Mesh(innerDiscGeometry, innerDiscMaterial);
+            innerDiscMesh.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset + height + 1);
+            // No rotation needed
+            this.scene.add(innerDiscMesh);
+            createdElements.innerDiscMesh = innerDiscMesh;
         } else {
-            // Fallback or skip if no points (should not happen for CircleGeometry)
-            console.warn("_createDiskVisualization: No points for outline geometry.");
+            // Flat disc outline
+            const outlinePoints: number[] = [];
+            const positions = fillGeometry.attributes.position; 
+            for (let i = 0; i < positions.count; i++) {
+                outlinePoints.push(positions.getX(i), positions.getY(i), positions.getZ(i));
+            }
+            if (positions.count > 0) {
+                outlinePoints.push(positions.getX(0), positions.getY(0), positions.getZ(0));
+            }
+            if (outlinePoints.length > 0) {
+                const outlineLineGeometry = new LineGeometry();
+                outlineLineGeometry.setPositions(outlinePoints);
+                const outlineLineMaterial = new LineMaterial({
+                    color: options.outlineColor.getHex(),
+                    linewidth: options.outlineThickness,
+                    resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
+                    transparent: true,
+                    opacity: options.fillOpacity, 
+                    dashed: false,
+                });
+                const outlineFatLine = new Line2(outlineLineGeometry, outlineLineMaterial);
+                outlineFatLine.computeLineDistances();
+                outlineFatLine.position.copy(fillMesh.position);
+                outlineFatLine.rotation.copy(fillMesh.rotation);
+                this.scene.add(outlineFatLine);
+                createdElements.outlineMesh = outlineFatLine;
+            }
         }
-        // --- END MODIFICATION ---
 
-        // Clickable Plate (if requested)
+        // Clickable Plate
         if (options.isClickable) {
             const clickPlateRadius = options.radius * options.clickPlateSizeFactor;
             const clickPlateGeometry = new THREE.PlaneGeometry(clickPlateRadius * 2, clickPlateRadius * 2);
@@ -1080,7 +1137,17 @@ export class MapVisualizer {
                 transparent: true, opacity: 0, visible: true, side: THREE.DoubleSide,
             });
             const clickablePlateMesh = new THREE.Mesh(clickPlateGeometry, clickPlateMaterial);
-            clickablePlateMesh.position.set(options.worldPosition.x, options.worldPosition.y, options.worldPosition.z + zOffset + 0.1); 
+            if (height > 0) {
+                clickablePlateMesh.position.set(
+                    options.worldPosition.x, 
+                    options.worldPosition.y, 
+                    options.worldPosition.z + zOffset + height + 0.1
+                );
+            } else {
+                clickablePlateMesh.position.copy(fillMesh.position);
+                clickablePlateMesh.rotation.copy(fillMesh.rotation);
+                clickablePlateMesh.position.z += 0.1;
+            }
             clickablePlateMesh.userData = options.userDataForClickPlate;
             this.scene.add(clickablePlateMesh);
             createdElements.clickablePlateMesh = clickablePlateMesh;
@@ -1088,4 +1155,44 @@ export class MapVisualizer {
         return createdElements;
     }
     // --- END NEW Helper Method ---
+
+    // --- NEW Recursive Disposal Helper ---
+    private _disposeObjectTree(object: THREE.Object3D): void {
+        if (!object) return;
+        // console.log(`Disposing object: ${object.name || object.type} (ID: ${object.uuid})`);
+
+        // Dispose geometry
+        if ((object as any).geometry && typeof (object as any).geometry.dispose === 'function') {
+            // console.log(`  Disposing geometry for ${object.uuid}`);
+            (object as any).geometry.dispose();
+        }
+
+        // Dispose material
+        if ((object as any).material) {
+            if (Array.isArray((object as any).material)) {
+                (object as any).material.forEach((material: THREE.Material) => {
+                    if (typeof material.dispose === 'function') {
+                        // console.log(`  Disposing material ${material.uuid} for ${object.uuid}`);
+                        material.dispose();
+                    }
+                });
+            } else if (typeof (object as any).material.dispose === 'function') {
+                // console.log(`  Disposing material ${(object as any).material.uuid} for ${object.uuid}`);
+                (object as any).material.dispose();
+            }
+        }
+
+        // Recursively dispose children and then remove them
+        if (object.children && object.children.length > 0) {
+            // Iterate over a copy of the children array, as removing children modifies the array
+            const childrenCopy = [...object.children]; 
+            childrenCopy.forEach(child => {
+                this._disposeObjectTree(child); // Dispose child first
+                object.remove(child);          // Then remove from parent
+                // console.log(`  Removed child ${child.uuid} from ${object.uuid}`);
+            });
+        }
+        // console.log(`Finished disposing ${object.uuid}`);
+    }
+    // --- END Recursive Disposal Helper ---
 } 

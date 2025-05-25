@@ -5,27 +5,33 @@ import {
     TripData,
     TripLinesVisualComponent,
     InitialMapOptions,
-    LngLat // Ensure LngLat is imported if not already
+    LngLat, // Ensure LngLat is imported if not already
+    LocationMarkerVisualComponent
 } from './types';
 import './style.css'; // Ensure global styles are imported
+
+// Add this at the top of the file (after imports):
+const MAPBOX_STYLE = 'mapbox://styles/mapbox/dark-v11'; // Change this line to try different styles
 
 // 1. Define Initial Map Options
 const initialMapOptions: InitialMapOptions = {
     mapContainerId: 'map', // Make sure your index.html has a div with this ID
-    mapboxAccessToken: 'pk.eyJ1Ijoic2FtYWs5NyIsImEiOiJjbTl2anVmeTQwa2FpMnNzZWV1bXR2MjUzIn0.pEif7DST9_NQscf8Q3LZ5A', // !!! REPLACE WITH YOUR TOKEN !!!
+    mapboxAccessToken: 'pk.eyJ1Ijoic2FtYWs5NyIsImEiOiJjbTl2anVmeTQwa2FpMnNzZWV1bXR2MjUzIn0.pEif7DST9_NQscf8Q3LZ5A', // Replace with your token
     center: { lng: -74.006, lat: 40.7128 }, // New York City
-    zoom: 12,
+    zoom: 10,
     pitch: 45,
     bearing: 0,
-    style: 'mapbox://styles/mapbox/dark-v11'
+    style: MAPBOX_STYLE
 };
 
 // 2. Create MapVisualizer Instance
-try {
-    const mapVisualizer = new MapVisualizer(initialMapOptions);
+let mapVisualizer: MapVisualizer; // Declare at module level for button access
 
-    // 3. Define Sample Trip Data
-    const sampleTrips: TripData[] = [
+// 3. Define Sample Trip Data at module level for button access
+const sampleTripsWithVariations: TripLinesVisualComponent = {
+    id: 'sample-trips-with-variations',
+    type: VisualComponentType.TRIP_LINES,
+    data: [
         {
             id: 'trip1',
             origin: { lng: -74.006, lat: 40.7128 }, // Downtown NYC
@@ -47,35 +53,124 @@ try {
             particleColor: 0xffffff,
             particleThickness: 1,
             animationSpeed: 0.0002,
-        },
-    ];
-
-    // 4. Create a TripLines Visual Component Configuration
-    const tripLinesComponent: TripLinesVisualComponent = {
-        id: 'nyc-trips',
-        type: VisualComponentType.TRIP_LINES,
-        data: sampleTrips,
-        options: {
-            lineColor: 0x00ff00, // Green lines
-            lineThickness: 2,
-            animatedParticle: true,
-            particleColor: 0xffffff, // White particles
-            particleThickness: 1,
-            animationSpeed: 0.0002,
-            drawOriginDisk: true,
-            drawDestinationDisk: true,
-            diskColor: 0x00ff00, // Green disks
-            originDiskColor: 0xffffff, // Green origin disks
-            destinationDiskColor: 0xffffff, // Green destination disks
-            diskRadius: 50,
-            diskOpacity: 0.7,
-            diskOutlineColor: 0x00ff00,
-            diskOutlineThickness: 5,
-            disksClickable: true,
-            popupDisplayProperties: ['originName', 'destinationName'],
-            //clickPlateSizeFactor: 1.5,
         }
-    };
+    ],
+    options: {
+        lineColor: 0x2D7D7A, // Green lines
+        lineThickness: 4,
+        dashed: true, // Solid lines for the original trips
+        dashSize: 20, // Larger dashes
+        gapSize: 10, 
+        animatedParticle: true,
+        particleColor: 0xffffff, // White particles
+        particleThickness: 1,
+        animationSpeed: 0.0002,
+        drawOriginDisk: true,
+        drawDestinationDisk: true,
+        diskColor: 0x2D7D7A, // Darker muted teal like in the image
+        originDiskColor: 0x2D7D7A, // Same darker teal for origin disks
+        destinationDiskColor: 0x2D7D7A, // Same darker teal for destination disks
+        diskRadius:500, // Larger radius for a more prominent disc
+        diskHeight: 40, // Good height to make it look substantial like in the image
+        diskOpacity: 0.5, // Slightly more opaque for better visibility
+        diskOutlineColor: 0x1A4B49, // Even darker teal for the outline
+        diskOutlineThickness: 3, // Moderate outline thickness
+        
+        disksClickable: true,
+        popupDisplayProperties: ['originName', 'destinationName'],
+    }
+};
+
+// Add dashed line variations with shorter local trips
+const dashedTrips: TripLinesVisualComponent = {
+    id: 'dashed-trips',
+    type: VisualComponentType.TRIP_LINES,
+    data: [
+        {
+            id: 'trip-dashed-1',
+            origin: { lng: -74.0059, lat: 40.7589 }, // Near Times Square
+            destination: { lng: -73.9441, lat: 40.8176 }, // Near Yankee Stadium
+            originName: 'Midtown',
+            destinationName: 'Bronx',
+            animatedParticle: true,
+            particleColor: 0xff9ff3,
+            particleThickness: 2,
+            animationSpeed: 0.0002,
+        },
+        {
+            id: 'trip-dashed-2',
+            origin: { lng: -73.9876, lat: 40.7661 }, // Near Central Park
+            destination: { lng: -73.9442, lat: 40.6782 }, // Near Brooklyn
+            originName: 'Manhattan',
+            destinationName: 'Brooklyn',
+            animatedParticle: true,
+            particleColor: 0x54a0ff,
+            particleThickness: 3,
+            animationSpeed: 0.0004,
+        }
+    ],
+    options: {
+        // Dashed lines
+        lineColor: 0x6c5ce7,
+        lineThickness: 3,
+        dashed: true, // Enable dashed lines
+        dashSize: 5, // Larger dashes
+        gapSize: 2, // Smaller gaps
+        
+        // Shorter cylinders for variety
+        drawOriginDisk: true,
+        drawDestinationDisk: true,
+        diskRadius: 40,
+        diskHeight: 2, // Shorter cylinders
+        diskColor: 0xa29bfe,
+        diskOpacity: 0.7,
+        diskOutlineColor: 0x6c5ce7,
+        diskOutlineThickness: 1.5,
+        disksClickable: true,
+        
+        animatedParticle: true,
+        popupDisplayProperties: ['originName', 'destinationName']
+    }
+};
+
+// Standalone location markers with different heights - keep these local to NYC area
+const locationMarkers: LocationMarkerVisualComponent = {
+    id: 'location-markers',
+    type: VisualComponentType.LOCATION_MARKERS,
+    data: [
+        {
+            id: 'marker-1',
+            coordinates: { lng: -74.0451, lat: 40.7193 }, // Jersey City
+            name: 'Jersey City',
+            properties: { type: 'Business Hub', importance: 'Medium' }
+        },
+        {
+            id: 'marker-2',
+            coordinates: { lng: -73.9496, lat: 40.7622 }, // Roosevelt Island
+            name: 'Roosevelt Island',
+            properties: { type: 'Recreation', importance: 'Low' }
+        },
+        {
+            id: 'marker-3',
+            coordinates: { lng: -73.9680, lat: 40.6602 }, // Prospect Park, Brooklyn
+            name: 'Prospect Park',
+            properties: { type: 'Park', importance: 'Medium' }
+        }
+    ],
+    options: {
+        markerColor: 0x00ff88,
+        markerRadius: 50,
+        markerHeight: 30, // Tall markers
+        markerOpacity: 0.6,
+        outlineColor: 0x00cc66,
+        outlineThickness: 2,
+        clickable: true,
+        popupDisplayProperties: ['name', 'type', 'importance']
+    }
+};
+
+try {
+    mapVisualizer = new MapVisualizer(initialMapOptions);
 
     // 5. Add the visualization to the map
     // Wait for the map to be fully initialized.
@@ -86,10 +181,12 @@ try {
     // For now, using a timeout. If MapVisualizer gets an onReady callback/promise, switch to that.
     setTimeout(() => {
         if (mapVisualizer) { 
-             mapVisualizer.addVisualization(tripLinesComponent);
+             mapVisualizer.addVisualization(sampleTripsWithVariations);
+             mapVisualizer.addVisualization(dashedTrips);
+             mapVisualizer.addVisualization(locationMarkers);
              console.log('Sample trip visualization added via MapVisualizer.');
         }
-    }, 2500); // Increased delay slightly to ensure map and layer are ready
+    }, 2000); // Increased delay slightly to ensure map and layer are ready
 
     // To make the visualizer accessible in the console for debugging:
     (window as any).mapVisualizer = mapVisualizer;
@@ -106,3 +203,42 @@ try {
         alert('Failed to initialize map. Check console for details. Ensure Mapbox token is valid.');
     }
 }
+
+// Add some controls for testing
+const controlsDiv = document.createElement('div');
+controlsDiv.style.position = 'absolute';
+controlsDiv.style.top = '10px';
+controlsDiv.style.left = '10px';
+controlsDiv.style.background = 'rgba(0,0,0,0.8)';
+controlsDiv.style.color = 'white';
+controlsDiv.style.padding = '10px';
+controlsDiv.style.borderRadius = '5px';
+controlsDiv.style.fontFamily = 'Arial, sans-serif';
+controlsDiv.style.fontSize = '12px';
+controlsDiv.style.zIndex = '1000';
+
+controlsDiv.innerHTML = `
+    <h3>Map Features Demo</h3>
+    <p><strong>Blue lines:</strong> Solid lines with tall cylinders (25 units)</p>
+    <p><strong>Purple lines:</strong> Dashed lines with shorter cylinders (15 units)</p>
+    <p><strong>Green markers:</strong> Standalone location markers (30 units tall)</p>
+    <p><strong>Click any cylinder/marker</strong> to see popup info</p>
+    <button id="clear-all">Clear All</button>
+    <button id="reload-demo">Reload Demo</button>
+`;
+
+document.body.appendChild(controlsDiv);
+
+// Add button functionality
+document.getElementById('clear-all')?.addEventListener('click', () => {
+    mapVisualizer.clearAllVisualizations();
+});
+
+document.getElementById('reload-demo')?.addEventListener('click', () => {
+    mapVisualizer.clearAllVisualizations();
+    setTimeout(() => {
+        mapVisualizer.addVisualization(sampleTripsWithVariations);
+        mapVisualizer.addVisualization(dashedTrips);
+        mapVisualizer.addVisualization(locationMarkers);
+    }, 500);
+});

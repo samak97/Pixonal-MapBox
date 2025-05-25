@@ -22,10 +22,10 @@ export interface TripData {
   destination: LngLat;
   originName?: string;
   destinationName?: string;
-  animatedParticle: true;
-  particleColor: 0xffffff;
-  particleThickness: 1;
-  animationSpeed: 0.0002;
+  animatedParticle: boolean;
+  particleColor: number;
+  particleThickness: number;
+  animationSpeed: number;
   // The following properties were too specific and better handled by options
   // animatedParticle: true, // This was a literal type, not flexible
   // particleColor: 0xffffff,
@@ -38,6 +38,9 @@ export interface TripData {
 export interface TripLinesOptions {
   lineColor?: number | string;         // Default or specific color for base lines
   lineThickness?: number;        // Thickness for base lines
+  dashed?: boolean;              // NEW: Whether to render lines as dashed
+  dashSize?: number;             // NEW: Size of dashes (default: 3)
+  gapSize?: number;              // NEW: Size of gaps between dashes (default: 1)
   animatedParticle?: boolean;      // Enable/disable particle animation
   particleColor?: number | string; // Color for animated particles
   particleThickness?: number;    // Thickness for animated particles
@@ -50,12 +53,17 @@ export interface TripLinesOptions {
   originDiskColor?: number | string; // Specific color for origin disk, overrides diskColor
   destinationDiskColor?: number | string; // Specific color for destination disk, overrides diskColor
   diskRadius?: number;             // Common radius. Default: 50 (world units)
+  diskHeight?: number;             // NEW: Height of the disk cylinders. Default: 10 (world units)
   diskOpacity?: number;            // Common opacity. Default: 0.7
   diskOutlineColor?: number | string; // Common outline color. Default: slightly darker diskColor or white
   diskOutlineThickness?: number;   // Thickness for disk outlines (uses Line2, default 1-2px)
+  
+  // Inner disc (top face) appearance for thick discs
+  innerDiscRadiusFactor?: number; // 0.0-1.0, fraction of main radius (default: 0.7)
+  innerDiscColor?: number | string; // Color for the inner disc (default: white)
+  innerDiscOpacity?: number; // Opacity for the inner disc (default: 0.8)
+  
   disksClickable?: boolean;        // Are these disks clickable? Default: true if drawn
-  // popupContentForOrigin?: (trip: TripData) => string; // Custom HTML content for origin popup
-  // popupContentForDestination?: (trip: TripData) => string; // Custom HTML content for destination popup
   popupDisplayProperties?: string[]; // NEW: Array of TripData property keys to show in popup
 }
 
@@ -74,13 +82,14 @@ export interface LocationMarkerData {
 export interface LocationMarkerOptions {
   markerColor?: number | string;    // Color for the visible disk
   markerRadius?: number;          // Radius of the visible disk
+  markerHeight?: number;          // NEW: Height of the marker cylinders. Default: 10 (world units)
   markerOpacity?: number;         // Opacity of the visible disk
   outlineColor?: number | string;   // Color of the disk outline
   outlineThickness?: number;      // Thickness for disk outlines (uses Line2, default 1-2px)
+  
   clickable?: boolean;            // Is this set of markers clickable?
   popupContent?: (data: LocationMarkerData) => string; // Function to generate HTML string for popup
   popupDisplayProperties?: string[]; // NEW: Array of LocationMarkerData property keys to show in popup
-  // billboard?: boolean; // Should markers always face camera (for 3D shapes, disks are usually flat on map)
 }
 
 
