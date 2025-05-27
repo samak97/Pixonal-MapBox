@@ -1,5 +1,5 @@
 // src/MapVisualizer.ts
-import mapboxgl, { CustomLayerInterface, MercatorCoordinate } from 'mapbox-gl';
+import mapboxgl, { CustomLayerInterface } from 'mapbox-gl';
 import * as THREE from 'three';
 import * as TWEEN from '@tweenjs/tween.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
@@ -13,10 +13,14 @@ import {
     VisualComponentType,
     TripLinesVisualComponent,
     LocationMarkerVisualComponent,
+    PolygonAreasVisualComponent,
     LocationMarkerData,
     TripData,
+    PolygonData,
+    PolygonWithHoles,
     TripLinesOptions,
     LocationMarkerOptions,
+    PolygonAreasOptions,
     InternalLocationInfo,
     ActiveVisualization,
     InitialMapOptions,
@@ -27,9 +31,9 @@ const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Or make this config
 
 // --- NEW Type for Clickable Disk UserData ---
 interface ClickableDiskUserData {
-    clickContext: 'LOCATION_MARKER' | 'TRIP_ORIGIN' | 'TRIP_DESTINATION';
+    clickContext: 'LOCATION_MARKER' | 'TRIP_ORIGIN' | 'TRIP_DESTINATION' | 'POLYGON_AREA';
     componentId: string; // ID of the parent VisualComponent
-    data: LocationMarkerData | TripData; // The actual data object for the popup
+    data: LocationMarkerData | TripData | PolygonData; // The actual data object for the popup
     worldPosition: THREE.Vector3; // For positioning popup
     // Optional: specific options from the component if needed for popup rendering
     componentOptions?: any; 
@@ -192,7 +196,7 @@ export class MapVisualizer {
     }
 
     // Placeholder for custom layer onAdd
-    private _onLayerAdd(map: mapboxgl.Map, gl: WebGLRenderingContext): void {
+    private _onLayerAdd(_map: mapboxgl.Map, gl: WebGLRenderingContext): void {
         console.log("MapVisualizer: Custom layer onAdd triggered.");
         this.lastUpdateTime = 0;
 
@@ -225,7 +229,7 @@ export class MapVisualizer {
     }
 
     // Placeholder for custom layer render
-    private _onLayerRender(gl: WebGLRenderingContext, matrix: number[]): void {
+    private _onLayerRender(_gl: WebGLRenderingContext, matrix: number[]): void {
         if (!this.scene || !this.camera || !this.renderer || !this.modelTransform) {
             // console.warn("MapVisualizer: Render called before full initialization.");
             return;
@@ -342,6 +346,12 @@ export class MapVisualizer {
                 const { meshes, clickableMeshes } = this._drawLocationMarkersLayer(locationMarkersComp);
                 createdObjects = meshes;
                 clickableMeshesForVis = clickableMeshes;
+                break;
+            case VisualComponentType.POLYGON_AREAS:
+                const polygonAreasComp = visComponent as PolygonAreasVisualComponent;
+                const polygonResults = this._drawPolygonAreasLayer(polygonAreasComp);
+                createdObjects = polygonResults.meshes;
+                clickableMeshesForVis = polygonResults.clickableMeshes;
                 break;
             default:
                 // If flow reaches here, visComponent is of type 'never' because all known types were handled.
@@ -786,7 +796,6 @@ export class MapVisualizer {
                                 case 'diamond':
                                     // Create a diamond (rotated square) with rounded corners
                                     const diamondRadius = outlineSize / 2;
-                                    const diamondCornerRadius = diamondRadius * 0.25; // Slightly smaller corner radius for diamond
                                     const diamondSegments = 64; // Many segments for smooth curves
                                     
                                     // Define the four diamond vertices (rotated 45 degrees from square)
@@ -920,7 +929,7 @@ export class MapVisualizer {
                                 const outlineLineGeometry = new LineGeometry();
                                 outlineLineGeometry.setPositions(outlinePoints);
                                 const outlineLineMaterial = new LineMaterial({
-                                    color: new THREE.Color(options.pinLineColor !== undefined ? options.pinLineColor : 0xffffff), // Use pin line color
+                                    color: new THREE.Color(spriteOutlineColor), // Use sprite outline color
                                     linewidth: spriteOutlineThickness,
                                     resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
                                     transparent: true,
@@ -950,6 +959,229 @@ export class MapVisualizer {
             }
         });
         return { meshes: createdSceneObjects, clickableMeshes: createdClickableMeshes };
+    }
+
+    private _drawPolygonAreasLayer(component: PolygonAreasVisualComponent): { meshes: THREE.Object3D[], clickableMeshes: THREE.Mesh[] } {
+        if (!this.scene) return { meshes: [], clickableMeshes: [] };
+        console.log(`MapVisualizer: Drawing POLYGON_AREAS for component ID: ${component.id}`);
+
+        const createdSceneObjects: THREE.Object3D[] = [];
+        const createdClickableMeshes: THREE.Mesh[] = [];
+        const polygons = component.data;
+        const options = component.options || {};
+
+        // Default options
+        const baseHeight = options.baseHeight !== undefined ? options.baseHeight : 5;
+        const heightMultiplier = options.heightMultiplier !== undefined ? options.heightMultiplier : 1000;
+        const normalizeValues = options.normalizeValues !== undefined ? options.normalizeValues : true;
+        
+        const lowColor = new THREE.Color(options.lowColor !== undefined ? options.lowColor : 0x3a097b);
+        const highColor = new THREE.Color(options.highColor !== undefined ? options.highColor : 0x25c1e6);
+        const opacity = options.opacity !== undefined ? options.opacity : 0.8;
+        
+        const extrudeDepth = options.extrudeDepth !== undefined ? options.extrudeDepth : 1;
+        const bevelEnabled = options.bevelEnabled !== undefined ? options.bevelEnabled : true;
+        const bevelSize = options.bevelSize !== undefined ? options.bevelSize : 50;
+        const bevelThickness = options.bevelThickness !== undefined ? options.bevelThickness : 0.04;
+        const bevelSegments = options.bevelSegments !== undefined ? options.bevelSegments : 4;
+        
+        const showOutline = options.showOutline !== undefined ? options.showOutline : true;
+        const outlineColor = new THREE.Color(options.outlineColor !== undefined ? options.outlineColor : 0xffffff);
+        const outlineThickness = options.outlineThickness !== undefined ? options.outlineThickness : 1;
+        const outlineOpacity = options.outlineOpacity !== undefined ? options.outlineOpacity : 0.6;
+        
+        const clickable = options.clickable !== undefined ? options.clickable : true;
+
+        // Find min/max values for normalization if needed
+        let minValue = 0;
+        let maxValue = 1;
+        if (normalizeValues && polygons.length > 0) {
+            const values = polygons.map(p => p.value);
+            minValue = Math.min(...values);
+            maxValue = Math.max(...values);
+            if (maxValue === minValue) {
+                maxValue = minValue + 1; // Avoid division by zero
+            }
+        }
+
+        polygons.forEach(polygonData => {
+            try {
+                // Normalize value if needed
+                let normalizedValue = polygonData.value;
+                if (normalizeValues) {
+                    normalizedValue = (polygonData.value - minValue) / (maxValue - minValue);
+                }
+                normalizedValue = Math.max(0, Math.min(1, normalizedValue)); // Clamp to 0-1
+
+                // Calculate height and color
+                const height = baseHeight + (normalizedValue * heightMultiplier);
+                const color = lowColor.clone().lerp(highColor, normalizedValue);
+
+                // Process each polygon in the multi-polygon
+                polygonData.geometry.forEach((polygonWithHoles, polyIndex) => {
+                    const { pointsVector2, pointsFlat, holesPointsVector2, holesPointsFlat3 } = this._preparePolygonGeometry(polygonWithHoles);
+
+                    if (pointsVector2.length < 3) {
+                        console.warn(`Skipping polygon ${polygonData.id}-${polyIndex} due to insufficient points.`);
+                        return;
+                    }
+
+                    // Create the main shape with holes
+                    const shape = new THREE.Shape(pointsVector2);
+                    shape.holes = holesPointsVector2.map((hole: THREE.Vector2[]) => new THREE.Path(hole));
+
+                    // Create extruded geometry
+                    const extrudeSettings = {
+                        depth: extrudeDepth,
+                        bevelEnabled: bevelEnabled,
+                        bevelSegments: bevelSegments,
+                        bevelSize: bevelSize,
+                        bevelThickness: bevelThickness,
+                        bevelOffset: -bevelSize,
+                    };
+
+                    const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+                    const material = new THREE.MeshLambertMaterial({
+                        color: color,
+                        transparent: opacity < 1.0,
+                        opacity: opacity,
+                        side: THREE.DoubleSide,
+                    });
+
+                    const mesh = new THREE.Mesh(geometry, material);
+                    
+                    // Scale the mesh to achieve the desired height
+                    mesh.scale.set(1, 1, height);
+                    
+                    // Position at ground level
+                    mesh.position.z = 0;
+                    
+                    this.scene!.add(mesh);
+                    createdSceneObjects.push(mesh);
+
+                    // Create outline if enabled
+                    if (showOutline) {
+                        // Outline for main shape
+                        const mainOutlineGeometry = new LineGeometry();
+                        mainOutlineGeometry.setPositions(pointsFlat);
+                        const outlineMaterial = new LineMaterial({
+                            color: outlineColor,
+                            linewidth: outlineThickness,
+                            resolution: new THREE.Vector2(this.windowSize.width, this.windowSize.height),
+                            transparent: true,
+                            opacity: outlineOpacity,
+                            dashed: false,
+                        });
+                        const outlineLine = new Line2(mainOutlineGeometry, outlineMaterial);
+                        outlineLine.computeLineDistances();
+                        outlineLine.position.z = height + 1; // Slightly above the polygon
+                        this.scene!.add(outlineLine);
+                        createdSceneObjects.push(outlineLine);
+
+                        // Outlines for holes
+                        holesPointsFlat3.forEach((holePoints: number[]) => {
+                            const holeOutlineGeometry = new LineGeometry();
+                            holeOutlineGeometry.setPositions(holePoints);
+                            const holeOutlineMaterial = outlineMaterial.clone();
+                            const holeOutlineLine = new Line2(holeOutlineGeometry, holeOutlineMaterial);
+                            holeOutlineLine.computeLineDistances();
+                            holeOutlineLine.position.z = height + 1;
+                            this.scene!.add(holeOutlineLine);
+                            createdSceneObjects.push(holeOutlineLine);
+                        });
+                    }
+
+                    // Create clickable area if enabled
+                    if (clickable) {
+                        // Create a simplified clickable mesh using the same shape but as a plane
+                        const clickGeometry = new THREE.ShapeGeometry(shape);
+                        const clickMaterial = new THREE.MeshBasicMaterial({
+                            transparent: true,
+                            opacity: 0,
+                            visible: true,
+                            side: THREE.DoubleSide,
+                        });
+                        const clickMesh = new THREE.Mesh(clickGeometry, clickMaterial);
+                        clickMesh.position.z = height + 2; // Above the polygon
+                        clickMesh.userData = {
+                            clickContext: 'POLYGON_AREA',
+                            componentId: component.id,
+                            data: polygonData,
+                            worldPosition: this._calculatePolygonCenter(pointsVector2, height),
+                            componentOptions: options
+                        } as ClickableDiskUserData;
+                        
+                        this.scene!.add(clickMesh);
+                        createdClickableMeshes.push(clickMesh);
+                    }
+                });
+
+            } catch (error) {
+                console.error(`Error processing polygon ${polygonData.id} for component ${component.id}:`, error);
+            }
+        });
+
+        console.log(`MapVisualizer: Finished drawing ${polygons.length} polygons for component ${component.id}.`);
+        return { meshes: createdSceneObjects, clickableMeshes: createdClickableMeshes };
+    }
+
+    // Helper method to prepare polygon geometry similar to the reference project
+    private _preparePolygonGeometry(polygonWithHoles: PolygonWithHoles): {
+        pointsVector2: THREE.Vector2[];
+        pointsFlat: number[];
+        holesPointsVector2: THREE.Vector2[][];
+        holesPointsFlat3: number[][];
+    } {
+        const { shape, holes } = polygonWithHoles;
+        const pointsVector2: THREE.Vector2[] = [];
+        const pointsFlat: number[] = [];
+
+        // Process main shape
+        for (let i = 0; i < shape.length; i += 2) {
+            const lng = shape[i];
+            const lat = shape[i + 1];
+            const point = MapUtils.getPositionFromWgs(lng, lat);
+            pointsVector2.push(new THREE.Vector2(point.x, point.y));
+            pointsFlat.push(point.x, point.y, 0);
+        }
+
+        const holesPointsVector2: THREE.Vector2[][] = [];
+        const holesPointsFlat3: number[][] = [];
+
+        // Process holes
+        for (const hole of holes) {
+            const flat3: number[] = [];
+            const vector2: THREE.Vector2[] = [];
+            for (let i = 0; i < hole.length; i += 2) {
+                const lng = hole[i];
+                const lat = hole[i + 1];
+                const point = MapUtils.getPositionFromWgs(lng, lat);
+                vector2.push(new THREE.Vector2(point.x, point.y));
+                flat3.push(point.x, point.y, 0);
+            }
+            holesPointsFlat3.push(flat3);
+            holesPointsVector2.push(vector2);
+        }
+
+        return { pointsVector2, pointsFlat, holesPointsVector2, holesPointsFlat3 };
+    }
+
+    // Helper method to calculate the center of a polygon for popup positioning
+    private _calculatePolygonCenter(points: THREE.Vector2[], height: number): THREE.Vector3 {
+        if (points.length === 0) {
+            return new THREE.Vector3(0, 0, height);
+        }
+
+        let centerX = 0;
+        let centerY = 0;
+        for (const point of points) {
+            centerX += point.x;
+            centerY += point.y;
+        }
+        centerX /= points.length;
+        centerY /= points.length;
+
+        return new THREE.Vector3(centerX, centerY, height);
     }
 
     public removeVisualization(id: string): void {
@@ -1202,6 +1434,28 @@ export class MapVisualizer {
                 // Add LngLat for destination if no custom properties
                 if (!(tripOptsDest.popupDisplayProperties && tripOptsDest.popupDisplayProperties.length > 0)){
                     content += `<br>Lat: ${destTripData.destination.lat.toFixed(4)}, Lng: ${destTripData.destination.lng.toFixed(4)}`;
+                }
+                break;
+            case 'POLYGON_AREA':
+                const polygonData = target.data as PolygonData;
+                const polygonOpts = componentOpts as PolygonAreasOptions;
+                content = `<b>${polygonData.name || 'Polygon Area'}</b>`;
+
+                if (polygonOpts.popupContent && typeof polygonOpts.popupContent === 'function') {
+                    try { content = polygonOpts.popupContent(polygonData); } catch (e) { console.error("Error in custom popupContent for PolygonArea:", e); }
+                } else if (polygonOpts.popupDisplayProperties && polygonOpts.popupDisplayProperties.length > 0) {
+                    polygonOpts.popupDisplayProperties.forEach(key => {
+                        if (Object.prototype.hasOwnProperty.call(polygonData, key)) {
+                            content += `<br>${formatPropertyName(key)}: ${(polygonData as any)[key]}`;
+                        } else if (polygonData.properties && Object.prototype.hasOwnProperty.call(polygonData.properties, key)) {
+                            // Check in nested 'properties' object as well
+                            content += `<br>${formatPropertyName(key)}: ${polygonData.properties[key]}`;
+                        }
+                    });
+                } else {
+                    // Fallback to default basic info if no custom function or properties list
+                    content += `<br>Value: ${polygonData.value.toFixed(3)}`;
+                    if (polygonData.id !== undefined) content += `<br>ID: ${polygonData.id}`;
                 }
                 break;
             default:

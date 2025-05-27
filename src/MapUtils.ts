@@ -1,4 +1,4 @@
-import { MercatorCoordinate, LngLat } from 'mapbox-gl';
+import { MercatorCoordinate } from 'mapbox-gl';
 import * as THREE from 'three';
 
 // Interface for the reference point

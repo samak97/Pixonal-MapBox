@@ -10,6 +10,7 @@ export type LngLat = {
 export enum VisualComponentType {
   TRIP_LINES = 'TRIP_LINES',
   LOCATION_MARKERS = 'LOCATION_MARKERS', // Example for later
+  POLYGON_AREAS = 'POLYGON_AREAS', // NEW: For area-based data visualization with height
   // HEATMAP = 'HEATMAP', // Example for later
 }
 
@@ -114,6 +115,56 @@ export interface LocationMarkerOptions {
   popupDisplayProperties?: string[];
 }
 
+// --- Polygon Areas Specific Types ---
+
+/** Polygon with holes structure for complex shapes. */
+export interface PolygonWithHoles {
+  shape: number[]; // Flat array of [lng, lat, lng, lat, ...] for outer boundary
+  holes: number[][]; // Array of flat arrays for holes within the polygon
+}
+
+/** Data for a single polygon area with height-based visualization. */
+export interface PolygonData {
+  id: string | number; // Unique identifier for this polygon
+  geometry: PolygonWithHoles[]; // Array of polygons (multi-polygon support)
+  value: number; // The data value that determines height (0-1 normalized or raw)
+  name?: string; // Optional name for popup
+  properties?: Record<string, any>; // Optional arbitrary data for popup content
+}
+
+/** Options specific to the POLYGON_AREAS visualization type. */
+export interface PolygonAreasOptions {
+  // Height and scaling
+  baseHeight?: number; // Minimum height for all polygons (default: 5)
+  maxHeight?: number; // Maximum height for polygons (default: 500)
+  heightMultiplier?: number; // Multiplier for the value to determine height (default: 1000)
+  normalizeValues?: boolean; // Whether to normalize values to 0-1 range (default: true)
+  
+  // Colors
+  lowColor?: number | string; // Color for low values (default: 0x3a097b)
+  highColor?: number | string; // Color for high values (default: 0x25c1e6)
+  opacity?: number; // Overall opacity (default: 0.8)
+  
+  // Geometry options
+  extrudeDepth?: number; // Base extrude depth before height scaling (default: 1)
+  bevelEnabled?: boolean; // Enable beveling on edges (default: true)
+  bevelSize?: number; // Size of bevel (default: 50)
+  bevelThickness?: number; // Thickness of bevel (default: 0.04)
+  bevelSegments?: number; // Number of bevel segments (default: 4)
+  
+  // Outline
+  showOutline?: boolean; // Whether to show polygon outlines (default: true)
+  outlineColor?: number | string; // Color for outlines (default: 0xffffff)
+  outlineThickness?: number; // Thickness for outlines (default: 1)
+  outlineOpacity?: number; // Opacity for outlines (default: 0.6)
+  
+  // Interaction
+  clickable?: boolean; // Whether polygons are clickable (default: true)
+  
+  // Popup configuration
+  popupContent?: (data: PolygonData) => string;
+  popupDisplayProperties?: string[]; // Array of PolygonData property keys to show in popup
+}
 
 // --- Base Visual Component Interfaces ---
 
@@ -149,11 +200,19 @@ export type LocationMarkerVisualComponent = BaseVisualComponent<
   LocationMarkerOptions // Specific options for markers
 >;
 
+/** Visual component definition for drawing Polygon Areas with height-based data. */
+export type PolygonAreasVisualComponent = BaseVisualComponent<
+  VisualComponentType.POLYGON_AREAS,
+  PolygonData[], // Data is an array of PolygonData objects
+  PolygonAreasOptions // Specific options for polygon areas
+>;
+
 
 /** The main type representing any visual component the library can handle. */
 export type VisualComponent =
   | TripLinesVisualComponent
-  | LocationMarkerVisualComponent; // Add other types here later
+  | LocationMarkerVisualComponent
+  | PolygonAreasVisualComponent; // Add other types here later
   // | HeatmapVisualComponent // Example
 
 

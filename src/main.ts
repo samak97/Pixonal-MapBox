@@ -2,11 +2,10 @@ import { MapVisualizer } from './MapVisualizer';
 import {
     // LngLat is imported from types.ts, so local declaration is not needed
     VisualComponentType,
-    TripData,
     TripLinesVisualComponent,
     InitialMapOptions,
-    LngLat, // Ensure LngLat is imported if not already
-    LocationMarkerVisualComponent
+    LocationMarkerVisualComponent,
+    PolygonAreasVisualComponent
 } from './types';
 import './style.css'; // Ensure global styles are imported
 
@@ -250,6 +249,124 @@ const squareOutlineMarker: LocationMarkerVisualComponent = {
     }
 };
 
+// Small polygon areas test sample - small areas around NYC
+const polygonAreas: PolygonAreasVisualComponent = {
+    id: 'polygon-areas-test',
+    type: VisualComponentType.POLYGON_AREAS,
+    data: [
+        {
+            id: 'area-1',
+            name: 'Brooklyn Heights with Courtyard',
+            value: 0.95, // HIGH VALUE = TALLEST building (95% of max height)
+            geometry: [{
+                shape: [
+                    -73.9950, 40.6950, // Southwest corner
+                    -73.9900, 40.6950, // Southeast corner  
+                    -73.9900, 40.7000, // Northeast corner
+                    -73.9950, 40.7000, // Northwest corner
+                    -73.9950, 40.6950  // FIFTH COORDINATE: Close the polygon (same as first)
+                ],
+                holes: [
+                    // HOLE 1: Central courtyard
+                    [
+                        -73.9940, 40.6960, // Southwest corner of hole
+                        -73.9910, 40.6960, // Southeast corner of hole
+                        -73.9910, 40.6990, // Northeast corner of hole  
+                        -73.9940, 40.6990, // Northwest corner of hole
+                        -73.9940, 40.6960  // Close the hole
+                    ],
+                    // HOLE 2: Small garden area
+                    [
+                        -73.9935, 40.6955, // Small rectangular hole
+                        -73.9925, 40.6955,
+                        -73.9925, 40.6965,
+                        -73.9935, 40.6965,
+                        -73.9935, 40.6955  // Close the hole
+                    ]
+                ]
+            }],
+            properties: { 
+                type: 'Residential with Courtyards', 
+                density: 'Very High', 
+                population: 15000, // METADATA: Only shows in popup, doesn't affect height
+                floors: 25 // METADATA: Additional info for popup
+            }
+        },
+        {
+            id: 'area-2', 
+            name: 'DUMBO District',
+            value: 0.6, // MEDIUM VALUE = Medium height (60% of max height)
+            geometry: [{
+                shape: [
+                    -73.9900, 40.6950,
+                    -73.9850, 40.6950,
+                    -73.9850, 40.7000,
+                    -73.9900, 40.7000,
+                    -73.9900, 40.6950  // Close polygon
+                ],
+                holes: [] // No holes - solid building
+            }],
+            properties: { type: 'Mixed Use', density: 'High', population: 12000, floors: 15 }
+        },
+        {
+            id: 'area-3',
+            name: 'Brooklyn Bridge Park',
+            value: 0.3, // LOW-MEDIUM VALUE = Shorter building (30% of max height)
+            geometry: [{
+                shape: [
+                    -73.9850, 40.6950,
+                    -73.9800, 40.6950,
+                    -73.9800, 40.7000,
+                    -73.9850, 40.7000,
+                    -73.9850, 40.6950  // Close polygon
+                ],
+                holes: []
+            }],
+            properties: { type: 'Recreation', density: 'Medium', population: 8000, floors: 8 }
+        },
+        {
+            id: 'area-4',
+            name: 'Red Hook',
+            value: 0.1, // VERY LOW VALUE = Shortest building (10% of max height)
+            geometry: [{
+                shape: [
+                    -73.9950, 40.6900,
+                    -73.9900, 40.6900,
+                    -73.9900, 40.6950,
+                    -73.9950, 40.6950,
+                    -73.9950, 40.6900  // Close polygon
+                ],
+                holes: []
+            }],
+            properties: { type: 'Industrial', density: 'Low', population: 4000, floors: 3 }
+        }
+    ],
+    options: {
+        baseHeight: 20, // MINIMUM height for all polygons
+        heightMultiplier: 400, // MULTIPLIER: value * 400 = additional height
+        normalizeValues: true, // Normalize values to 0-1 range
+        lowColor: 0x1a4b49, // Dark teal for LOW values
+        highColor: 0x2dd4bf, // Bright teal/cyan for HIGH values
+        opacity: 0.75,
+        
+        // Smooth geometry settings
+        extrudeDepth: 1,
+        bevelEnabled: true,
+        bevelSize: 30,
+        bevelThickness: 0.02,
+        bevelSegments: 8,
+        
+        // Clean outline
+        showOutline: true,
+        outlineColor: 0x0f766e,
+        outlineThickness: 1.5,
+        outlineOpacity: 0.8,
+        
+        clickable: true,
+        popupDisplayProperties: ['name', 'value', 'type', 'density', 'population', 'floors']
+    }
+};
+
 try {
     mapVisualizer = new MapVisualizer(initialMapOptions);
 
@@ -267,6 +384,7 @@ try {
              mapVisualizer.addVisualization(locationMarkers);
              mapVisualizer.addVisualization(circleOutlineMarker);
              mapVisualizer.addVisualization(squareOutlineMarker);
+             mapVisualizer.addVisualization(polygonAreas);
              console.log('Sample trip visualization added via MapVisualizer.');
         }
     }, 2000); // Increased delay slightly to ensure map and layer are ready
@@ -307,7 +425,8 @@ controlsDiv.innerHTML = `
     <p><strong>Green markers:</strong> Location markers with text labels</p>
     <p><strong>Red marker:</strong> Single marker with circle outline sprite</p>
     <p><strong>Purple marker:</strong> Single marker with square outline sprite</p>
-    <p><strong>Click any cylinder/marker</strong> to see popup info</p>
+    <p><strong>Polygon areas:</strong> 3D extruded areas with height based on data values</p>
+    <p><strong>Click any cylinder/marker/polygon</strong> to see popup info</p>
     <button id="clear-all">Clear All</button>
     <button id="reload-demo">Reload Demo</button>
 `;
@@ -327,5 +446,6 @@ document.getElementById('reload-demo')?.addEventListener('click', () => {
         mapVisualizer.addVisualization(locationMarkers);
         mapVisualizer.addVisualization(circleOutlineMarker);
         mapVisualizer.addVisualization(squareOutlineMarker);
+        mapVisualizer.addVisualization(polygonAreas);
     }, 500);
 });
