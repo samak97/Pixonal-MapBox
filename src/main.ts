@@ -7,6 +7,7 @@ import {
     LocationMarkerVisualComponent,
     PolygonAreasVisualComponent
 } from './types';
+import { Country } from './countries';
 import './style.css'; // Ensure global styles are imported
 
 // Add this at the top of the file (after imports):
@@ -427,8 +428,18 @@ controlsDiv.innerHTML = `
     <p><strong>Purple marker:</strong> Single marker with square outline sprite</p>
     <p><strong>Polygon areas:</strong> 3D extruded areas with height based on data values</p>
     <p><strong>Click any cylinder/marker/polygon</strong> to see popup info</p>
-    <button id="clear-all">Clear All</button>
-    <button id="reload-demo">Reload Demo</button>
+    <div style="margin: 10px 0; padding: 10px; background: rgba(255,255,255,0.1); border-radius: 3px;">
+        <strong>View Controls:</strong><br>
+        <button id="clear-all">Clear All</button>
+        <button id="reload-demo">Reload Demo</button><br>
+        <button id="world-view">World Map View</button>
+        <button id="default-view">Default View (NYC)</button><br>
+        <strong>Country Views:</strong><br>
+        <button id="germany-view">Germany</button>
+        <button id="japan-view">Japan</button>
+        <button id="saudi-view">Saudi Arabia</button>
+        <button id="singapore-view">Singapore</button>
+    </div>
 `;
 
 document.body.appendChild(controlsDiv);
@@ -448,4 +459,36 @@ document.getElementById('reload-demo')?.addEventListener('click', () => {
         mapVisualizer.addVisualization(squareOutlineMarker);
         mapVisualizer.addVisualization(polygonAreas);
     }, 500);
+});
+
+// Add event listeners for view switching buttons
+document.getElementById('world-view')?.addEventListener('click', () => {
+    console.log('Switching to world map view...');
+    mapVisualizer.switchToWorldMapView();
+});
+
+document.getElementById('default-view')?.addEventListener('click', () => {
+    console.log('Switching to default view...');
+    mapVisualizer.switchToDefaultView();
+});
+
+// Add event listeners for country switching buttons
+document.getElementById('germany-view')?.addEventListener('click', () => {
+    console.log('Switching to Germany view...');
+    mapVisualizer.switchToCountryView(Country.GERMANY);
+});
+
+document.getElementById('japan-view')?.addEventListener('click', () => {
+    console.log('Switching to Japan view...');
+    mapVisualizer.switchToCountryView(Country.JAPAN);
+});
+
+document.getElementById('saudi-view')?.addEventListener('click', () => {
+    console.log('Switching to Saudi Arabia view...');
+    mapVisualizer.switchToCountryView(Country.SAUDI_ARABIA);
+});
+
+document.getElementById('singapore-view')?.addEventListener('click', () => {
+    console.log('Switching to Singapore view...');
+    mapVisualizer.switchToCountryView(Country.SINGAPORE);
 });

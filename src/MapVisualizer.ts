@@ -25,6 +25,7 @@ import {
     ActiveVisualization,
     InitialMapOptions,
 } from './types';
+import { Country, getCountryView } from './countries';
 
 const DEFAULT_MAP_STYLE = 'mapbox://styles/mapbox/dark-v11';
 const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Or make this configurable
@@ -196,7 +197,7 @@ export class MapVisualizer {
     }
 
     // Placeholder for custom layer onAdd
-    private _onLayerAdd(_map: mapboxgl.Map, gl: WebGLRenderingContext): void {
+    private _onLayerAdd(map: mapboxgl.Map, gl: WebGLRenderingContext): void {
         console.log("MapVisualizer: Custom layer onAdd triggered.");
         this.lastUpdateTime = 0;
 
@@ -1488,6 +1489,130 @@ export class MapVisualizer {
         }
     }
     // --- End Click and Popup Methods ---
+
+    // --- NEW View Switching Methods ---
+    /**
+     * Switches the map view to show the entire world
+     * @param animationDuration Duration of the zoom animation in milliseconds (default: 2000)
+     */
+    public switchToWorldMapView(animationDuration: number = 2000): void {
+        if (!this.map) {
+            console.warn("MapVisualizer: Map not initialized. Cannot switch to world map view.");
+            return;
+        }
+
+        console.log("MapVisualizer: Switching to world map view...");
+        
+        // World bounds: roughly the entire globe
+        const worldBounds: [[number, number], [number, number]] = [
+            [-180, -85], // Southwest corner (longitude, latitude)
+            [180, 85]    // Northeast corner (longitude, latitude)
+        ];
+
+        this.map.fitBounds(worldBounds, {
+            padding: 20,
+            duration: animationDuration,
+            pitch: 0,    // Flat view for world map
+            bearing: 0   // North up
+        });
+    }
+
+    /**
+     * Switches the map view back to the default starting location and settings
+     * @param animationDuration Duration of the zoom animation in milliseconds (default: 2000)
+     */
+    public switchToDefaultView(animationDuration: number = 2000): void {
+        if (!this.map) {
+            console.warn("MapVisualizer: Map not initialized. Cannot switch to default view.");
+            return;
+        }
+
+        console.log("MapVisualizer: Switching to default starting view...");
+
+        // Use the initial map options that were set during initialization
+        this.map.flyTo({
+            center: [this.initialMapOptions.center.lng, this.initialMapOptions.center.lat],
+            zoom: this.initialMapOptions.zoom,
+            pitch: this.initialMapOptions.pitch,
+            bearing: this.initialMapOptions.bearing,
+            duration: animationDuration
+        });
+    }
+
+    /**
+     * Switches to a custom view with specified parameters
+     * @param center Center coordinates {lng, lat}
+     * @param zoom Zoom level
+     * @param pitch Pitch angle (0-60)
+     * @param bearing Bearing angle (0-360)
+     * @param animationDuration Duration of the animation in milliseconds (default: 2000)
+     */
+    public switchToCustomView(
+        center: { lng: number; lat: number },
+        zoom: number,
+        pitch: number = 45,
+        bearing: number = 0,
+        animationDuration: number = 2000
+    ): void {
+        if (!this.map) {
+            console.warn("MapVisualizer: Map not initialized. Cannot switch to custom view.");
+            return;
+        }
+
+        console.log(`MapVisualizer: Switching to custom view at ${center.lng}, ${center.lat}...`);
+
+        this.map.flyTo({
+            center: [center.lng, center.lat],
+            zoom: zoom,
+            pitch: pitch,
+            bearing: bearing,
+            duration: animationDuration
+        });
+    }
+
+    /**
+     * Switches the map view to focus on a specific country
+     * @param country The country to focus on (from Country enum)
+     * @param animationDuration Duration of the zoom animation in milliseconds (default: 2000)
+     * @param useCustomSettings Whether to use the country's custom pitch/bearing settings (default: true)
+     */
+    public switchToCountryView(
+        country: Country,
+        animationDuration: number = 2000,
+        useCustomSettings: boolean = true
+    ): void {
+        if (!this.map) {
+            console.warn("MapVisualizer: Map not initialized. Cannot switch to country view.");
+            return;
+        }
+
+        const countryConfig = getCountryView(country);
+        if (!countryConfig) {
+            console.error(`MapVisualizer: No configuration found for country: ${country}`);
+            return;
+        }
+
+        console.log(`MapVisualizer: Switching to ${countryConfig.name} view...`);
+
+        // Use bounds if available for better framing, otherwise use center/zoom
+        if (countryConfig.bounds) {
+            this.map.fitBounds(countryConfig.bounds, {
+                padding: 50,
+                duration: animationDuration,
+                pitch: useCustomSettings ? (countryConfig.pitch || 0) : 0,
+                bearing: useCustomSettings ? (countryConfig.bearing || 0) : 0
+            });
+        } else {
+            this.map.flyTo({
+                center: [countryConfig.center.lng, countryConfig.center.lat],
+                zoom: countryConfig.zoom,
+                pitch: useCustomSettings ? (countryConfig.pitch || 0) : 0,
+                bearing: useCustomSettings ? (countryConfig.bearing || 0) : 0,
+                duration: animationDuration
+            });
+        }
+    }
+    // --- END View Switching Methods ---
 
     // --- NEW WebSocket Methods ---
     private _connectWebSocket(): void {
