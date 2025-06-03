@@ -36,6 +36,7 @@ interface ClickableDiskUserData {
     componentId: string; // ID of the parent VisualComponent
     data: LocationMarkerData | TripData | PolygonData; // The actual data object for the popup
     worldPosition: THREE.Vector3; // For positioning popup
+    associatedFillMesh?: THREE.Mesh; // NEW: Reference to the visible fill mesh for hover effects
     // Optional: specific options from the component if needed for popup rendering
     componentOptions?: any; 
 }
@@ -80,9 +81,12 @@ export class MapVisualizer {
     private mouse = new THREE.Vector2();
     private popupElement: HTMLDivElement | null = null;
     private activePopupTarget: ClickableDiskUserData | null = null;
+    private isPopupOpenedByHover: boolean = false;
     private lastProjectionMatrix = new THREE.Matrix4();
-    private allClickableObjects: THREE.Mesh[] = []; // Consolidated list for raycasting
-    // --- End Click and Popup Infrastructure ---
+    private allClickableObjects: THREE.Mesh[] = [];
+    // --- NEW: State for hover opacity effect ---
+    private hoveredObjectOpacityState: { mesh: THREE.Mesh, originalOpacity: number } | null = null;
+    // --- END NEW --- 
 
     private activeVisualizations = new Map<string, ActiveVisualization>();
     private locations = new Map<string, InternalLocationInfo>();
@@ -224,6 +228,7 @@ export class MapVisualizer {
 
         this._initializePopupElement(); // Initialize popup div
         this._setupClickListener();     // Add mouse down listener
+        this._setupHoverListeners();    // NEW: Add mouse move/leave listeners
 
         console.log("MapVisualizer: Three.js scene initialized within custom layer.");
         // At this point, the library is ready. Visualizations will be added via public methods.
@@ -1311,18 +1316,65 @@ export class MapVisualizer {
         console.log("MapVisualizer: Click listener setup.");
     }
 
+    // --- NEW: Setup Hover Listeners ---
+    private _setupHoverListeners(): void {
+        if (!this.map) return;
+        const canvas = this.map.getCanvas();
+        canvas.addEventListener('mousemove', this._onDocumentMouseMove.bind(this), false);
+        canvas.addEventListener('mouseleave', this._onDocumentMouseLeave.bind(this), false);
+        console.log("MapVisualizer: Hover listeners (mousemove, mouseleave) setup.");
+    }
+    // --- END NEW: Setup Hover Listeners ---
+
     private _onDocumentMouseDown(event: MouseEvent): void {
         if (!this.map || !this.camera || this.allClickableObjects.length === 0) return;
 
-        if (this.activePopupTarget) { 
+        // If a popup is open (either by hover or click), a click should close it.
+        if (this.activePopupTarget) {
             this.activePopupTarget = null;
-            this._updatePopupPosition(); 
-            return;
+            this.isPopupOpenedByHover = false;
+            this._updatePopupPosition();
+            // If the popup was opened by hover, prevent further processing for this click,
+            // as the click's purpose was just to close the hover popup.
+            // If it was opened by click, this click also serves to close it, and we stop.
+            return; 
         }
 
+        // If showPopupOnHover is enabled for the potential target, click should not open a popup.
+        // We determine this by performing a raycast first.
         const rect = this.map.getCanvas().getBoundingClientRect();
-        this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-        this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+        const currentMouse = new THREE.Vector2();
+        currentMouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        currentMouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        const tempRaycaster = new THREE.Raycaster();
+        try {
+            const matrixInverse = this.lastProjectionMatrix.clone().invert();
+            const nearPoint = new THREE.Vector3(currentMouse.x, currentMouse.y, -1).applyMatrix4(matrixInverse);
+            const farPoint = new THREE.Vector3(currentMouse.x, currentMouse.y, 1).applyMatrix4(matrixInverse);
+            const direction = farPoint.clone().sub(nearPoint).normalize();
+            tempRaycaster.set(nearPoint, direction);
+            const intersectsForClickCheck = tempRaycaster.intersectObjects(this.allClickableObjects);
+
+            if (intersectsForClickCheck.length > 0) {
+                const firstIntersectForClick = intersectsForClickCheck[0].object as THREE.Mesh;
+                const userDataForClick = firstIntersectForClick.userData as ClickableDiskUserData;
+                const componentOptionsForClick = this._getComponentOptions(userDataForClick?.componentId);
+
+                if (componentOptionsForClick?.showPopupOnHover) {
+                    // If hover is enabled for this object, click doesn't open popup.
+                    // The previous block already handled closing any open popup.
+                    return; 
+                }
+            }
+        } catch (error) {
+            console.error("MapVisualizer: Error during pre-click raycasting for hover check:", error);
+            // Proceed with normal click handling if pre-check fails
+        }
+
+        // If we reach here, it means no popup was open, AND hover-to-popup is NOT enabled for the target.
+        // So, proceed with click-to-open logic.
+        this.mouse.copy(currentMouse); // Update the main mouse vector for subsequent logic
 
         try {
             const matrixInverse = this.lastProjectionMatrix.clone().invert();
@@ -1335,22 +1387,22 @@ export class MapVisualizer {
 
             if (intersects.length > 0) {
                 const firstIntersect = intersects[0].object as THREE.Mesh;
-                const userData = firstIntersect.userData as ClickableDiskUserData; // Assert our new userData type
+                const userData = firstIntersect.userData as ClickableDiskUserData;
 
                 if (userData && userData.clickContext && userData.data && userData.worldPosition) {
-                    // Check if the component that owns this clickable object still exists
                     const activeVis = this.activeVisualizations.get(userData.componentId);
                     if (!activeVis) {
                         console.warn(`Clicked object belongs to a no longer active/found visualization component ID: ${userData.componentId}`);
                         return;
                     }
-                    // Store componentOptions from the active visualization, which is more reliable
-                    userData.componentOptions = activeVis.config.options; 
+                    userData.componentOptions = activeVis.config.options;
 
-                    console.log(`Clicked ${userData.clickContext}:`, userData.data);
-                    this.activePopupTarget = userData; // Already includes all necessary fields
-                    this._populatePopupContent(); // No longer pass target directly, it uses this.activePopupTarget
-                    this._updatePopupPosition(); 
+                    // This is a click-opened popup
+                    console.log(`Clicked ${userData.clickContext} (click-to-open):`, userData.data);
+                    this.activePopupTarget = userData;
+                    this.isPopupOpenedByHover = false; // Explicitly false for click
+                    this._populatePopupContent();
+                    this._updatePopupPosition();
                 } else {
                     console.warn("Clicked object missing expected userData structure:", firstIntersect.userData);
                 }
@@ -1358,9 +1410,140 @@ export class MapVisualizer {
         } catch (error) {
             console.error("MapVisualizer: Error during raycasting or click processing:", error);
             this.activePopupTarget = null;
+            this.isPopupOpenedByHover = false;
             this._updatePopupPosition();
         }
     }
+
+    // --- NEW: Mouse Move Handler for Hover Popups ---
+    private _onDocumentMouseMove(event: MouseEvent): void {
+        if (!this.map || !this.camera || !this.renderer || this.allClickableObjects.length === 0) return;
+
+        const rect = this.map.getCanvas().getBoundingClientRect();
+        this.mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        this.mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        try {
+            const matrixInverse = this.lastProjectionMatrix.clone().invert();
+            const nearPoint = new THREE.Vector3(this.mouse.x, this.mouse.y, -1).applyMatrix4(matrixInverse);
+            const farPoint = new THREE.Vector3(this.mouse.x, this.mouse.y, 1).applyMatrix4(matrixInverse);
+            const direction = farPoint.clone().sub(nearPoint).normalize();
+            this.raycaster.set(nearPoint, direction);
+
+            const intersects = this.raycaster.intersectObjects(this.allClickableObjects, false); // false for non-recursive
+
+            let newHoverTargetProcessed = false;
+
+            if (intersects.length > 0) {
+                const firstIntersect = intersects[0].object as THREE.Mesh;
+                const userData = firstIntersect.userData as ClickableDiskUserData;
+                const componentOptions = this._getComponentOptions(userData?.componentId);
+
+                // --- NEW: Handle Hover Opacity Effect ---
+                if (componentOptions?.showPopupOnHover && userData?.associatedFillMesh && userData.associatedFillMesh.material instanceof THREE.MeshBasicMaterial) {
+                    const fillMeshToHighlight = userData.associatedFillMesh;
+                    if (!this.hoveredObjectOpacityState || this.hoveredObjectOpacityState.mesh !== fillMeshToHighlight) {
+                        // If a different object was previously hovered, revert its opacity
+                        this._clearHoverOpacityEffect(false); // false: don't clear current if it's the same
+                        
+                        // Store new hover state and apply opacity change
+                        this.hoveredObjectOpacityState = {
+                            mesh: fillMeshToHighlight,
+                            originalOpacity: (fillMeshToHighlight.material as THREE.MeshBasicMaterial).opacity
+                        };
+                        (fillMeshToHighlight.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.hoveredObjectOpacityState.originalOpacity + 0.2);
+                        if(this.renderer) this.renderer.domElement.style.cursor = 'pointer';
+                    }
+                } else {
+                    // Current intersection is not eligible for hover opacity (or no associatedFillMesh)
+                    this._clearHoverOpacityEffect();
+                }
+                // --- END NEW: Handle Hover Opacity Effect ---
+
+                if (componentOptions?.showPopupOnHover && userData && userData.clickContext && userData.data && userData.worldPosition) {
+                    if (this.activePopupTarget !== userData) {
+                        const activeVis = this.activeVisualizations.get(userData.componentId);
+                        if (!activeVis) {
+                            this._tryClearHoverPopup();
+                            return;
+                        }
+                        userData.componentOptions = activeVis.config.options; 
+
+                        this.activePopupTarget = userData;
+                        this.isPopupOpenedByHover = true;
+                        this._populatePopupContent();
+                        this._updatePopupPosition();
+                    }
+                    newHoverTargetProcessed = true; // Flag that we processed a hover target
+                } else {
+                    // Hovering over something not configured for hover-popup, or a non-clickable part
+                    this._tryClearHoverPopup(); 
+                }
+            } else {
+                // No intersection
+                this._tryClearHoverPopup();
+                this._clearHoverOpacityEffect(); 
+            }
+
+            // If no new hover target was processed (e.g., mouse moved off or to non-interactive area)
+            if (!newHoverTargetProcessed) {
+                this._tryClearHoverPopup();
+                this._clearHoverOpacityEffect();
+            }
+
+        } catch (error) {
+            this._tryClearHoverPopup(); 
+            this._clearHoverOpacityEffect(); 
+        }
+    }
+
+    // --- NEW: Mouse Leave Handler for Hover Popups ---
+    private _onDocumentMouseLeave(): void {
+        this._tryClearHoverPopup();
+        this._clearHoverOpacityEffect(true); // true: force clear everything
+        if(this.renderer) this.renderer.domElement.style.cursor = 'default';
+    }
+
+    // --- NEW: Helper to get component options ---
+    private _getComponentOptions(componentId?: string): any | undefined {
+        if (!componentId) return undefined;
+        const activeVis = this.activeVisualizations.get(componentId);
+        return activeVis?.config?.options;
+    }
+
+    // --- NEW: Helper to clear popup if opened by hover ---
+    private _tryClearHoverPopup(): void {
+        if (this.activePopupTarget && this.isPopupOpenedByHover) {
+            this.activePopupTarget = null;
+            this.isPopupOpenedByHover = false;
+            this._updatePopupPosition();
+        }
+    }
+    // --- END NEW HELPERS ---
+
+    // --- NEW: Helper to clear hover opacity effect ---
+    private _clearHoverOpacityEffect(forceClearAll: boolean = true): void {
+        if (this.hoveredObjectOpacityState) {
+            // Only revert if forceClearAll is true OR if the current mouse isn't over this object anymore
+            // (This check needs to be more robust or handled by the main mousemove logic)
+            // For now, the logic in mousemove handles not clearing if still hovering the same object.
+            // This method is now simpler: if called, it reverts if a state exists.
+            try {
+                 if (this.hoveredObjectOpacityState.mesh.material instanceof THREE.MeshBasicMaterial) {
+                    (this.hoveredObjectOpacityState.mesh.material as THREE.MeshBasicMaterial).opacity = this.hoveredObjectOpacityState.originalOpacity;
+                 }
+            } catch (e) {
+                // Material might have changed or mesh disposed, ignore error
+            }
+            if(this.renderer) this.renderer.domElement.style.cursor = 'default';
+        }
+        if (forceClearAll) {
+            this.hoveredObjectOpacityState = null;
+        }
+        // If !forceClearAll, the mousemove loop will set a new hoveredObjectOpacityState if applicable
+        // or this one will be cleared if mouse moves to no interactive object.
+    }
+    // --- END NEW --- 
 
     private _populatePopupContent(): void { 
         if (!this.popupElement || !this.activePopupTarget) return;
@@ -1891,7 +2074,10 @@ export class MapVisualizer {
                 clickablePlateMesh.rotation.copy(fillMesh.rotation);
                 clickablePlateMesh.position.z += 0.1;
             }
-            clickablePlateMesh.userData = options.userDataForClickPlate;
+            clickablePlateMesh.userData = {
+                ...options.userDataForClickPlate,
+                associatedFillMesh: fillMesh // Store reference to the fill mesh
+            };
             this.scene.add(clickablePlateMesh);
             createdElements.clickablePlateMesh = clickablePlateMesh;
         }
@@ -1938,4 +2124,34 @@ export class MapVisualizer {
         // console.log(`Finished disposing ${object.uuid}`);
     }
     // --- END Recursive Disposal Helper ---
+
+    // --- NEW: Method to update visualization options --- 
+    public updateVisualizationOptions(
+        id: string,
+        newOptions: Partial<TripLinesOptions | LocationMarkerOptions | PolygonAreasOptions>
+    ): void {
+        const activeVis = this.activeVisualizations.get(id);
+        if (!activeVis) {
+            console.warn(`MapVisualizer: No visualization found with ID: '${id}' to update.`);
+            return;
+        }
+
+        console.log(`MapVisualizer: Updating options for visualization ID: ${id}`, newOptions);
+
+        // Merge new options into the existing configuration's options object
+        activeVis.config.options = {
+            ...activeVis.config.options, // Spread existing options first
+            ...newOptions                // Then spread new options to override/add
+        };
+
+        const updatedConfigForReAdding = { ...activeVis.config }; 
+
+        this.removeVisualization(id); 
+
+        this.addVisualization(updatedConfigForReAdding as VisualComponent);
+
+        console.log(`MapVisualizer: Visualization '${id}' updated and re-added.`);
+        this.map?.triggerRepaint();
+    }
+    // --- END NEW --- 
 } 

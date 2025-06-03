@@ -66,6 +66,7 @@ export interface TripLinesOptions {
   
   disksClickable?: boolean;        // Are these disks clickable? Default: true if drawn
   popupDisplayProperties?: string[]; // NEW: Array of TripData property keys to show in popup
+  showPopupOnHover?: boolean; // If true, popup appears on hover, and click is disabled for popup. Defaults to false.
 }
 
 // --- Location Marker Specific Types (Example for future expansion) ---
@@ -106,13 +107,14 @@ export interface LocationMarkerOptions {
   // Note: Only one of showLabel or showSprite should be true at a time
   showSprite?: boolean;
   spriteUrl?: string;
-      spriteOutlineShape?: 'circle' | 'square' | 'triangle' | 'diamond';
+  spriteOutlineShape?: 'circle' | 'square' | 'triangle' | 'diamond';
   spriteOutlineColor?: number | string;
   spriteOutlineThickness?: number;
 
   // Popup configuration
   popupContent?: (data: LocationMarkerData) => string;
   popupDisplayProperties?: string[];
+  showPopupOnHover?: boolean; // If true, popup appears on hover, and click is disabled for popup. Defaults to false.
 }
 
 // --- Polygon Areas Specific Types ---
@@ -164,6 +166,7 @@ export interface PolygonAreasOptions {
   // Popup configuration
   popupContent?: (data: PolygonData) => string;
   popupDisplayProperties?: string[]; // Array of PolygonData property keys to show in popup
+  showPopupOnHover?: boolean; // If true, popup appears on hover, and click is disabled for popup. Defaults to false.
 }
 
 // --- Base Visual Component Interfaces ---
