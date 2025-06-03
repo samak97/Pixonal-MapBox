@@ -1329,23 +1329,21 @@ export class MapVisualizer {
     private _onDocumentMouseDown(event: MouseEvent): void {
         if (!this.map || !this.camera || this.allClickableObjects.length === 0) return;
 
-        // If a popup is open (either by hover or click), a click should close it.
-        if (this.activePopupTarget) {
+        let didClosePopup = false;
+        if (this.activePopupTarget) { 
             this.activePopupTarget = null;
-            this.isPopupOpenedByHover = false;
-            this._updatePopupPosition();
-            // If the popup was opened by hover, prevent further processing for this click,
-            // as the click's purpose was just to close the hover popup.
-            // If it was opened by click, this click also serves to close it, and we stop.
-            return; 
+            this.isPopupOpenedByHover = false; // Reset hover flag
+            this._updatePopupPosition(); // Hide popup
+            didClosePopup = true;
         }
 
-        // If showPopupOnHover is enabled for the potential target, click should not open a popup.
-        // We determine this by performing a raycast first.
         const rect = this.map.getCanvas().getBoundingClientRect();
         const currentMouse = new THREE.Vector2();
         currentMouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
         currentMouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+        let clickedObjectUserData: ClickableDiskUserData | null = null;
+        let componentOptionsForClickedObject: any | undefined;
 
         const tempRaycaster = new THREE.Raycaster();
         try {
@@ -1358,60 +1356,63 @@ export class MapVisualizer {
 
             if (intersectsForClickCheck.length > 0) {
                 const firstIntersectForClick = intersectsForClickCheck[0].object as THREE.Mesh;
-                const userDataForClick = firstIntersectForClick.userData as ClickableDiskUserData;
-                const componentOptionsForClick = this._getComponentOptions(userDataForClick?.componentId);
+                clickedObjectUserData = firstIntersectForClick.userData as ClickableDiskUserData;
+                componentOptionsForClickedObject = this._getComponentOptions(clickedObjectUserData?.componentId);
 
-                if (componentOptionsForClick?.showPopupOnHover) {
-                    // If hover is enabled for this object, click doesn't open popup.
-                    // The previous block already handled closing any open popup.
+                // Always attempt to call custom click handler if an object was hit
+                if (clickedObjectUserData && clickedObjectUserData.data && componentOptionsForClickedObject) {
+                    try {
+                        if (clickedObjectUserData.clickContext === 'TRIP_ORIGIN' && typeof componentOptionsForClickedObject.onOriginDiskClick === 'function') {
+                            (componentOptionsForClickedObject.onOriginDiskClick as (data: TripData, event: MouseEvent) => void)(clickedObjectUserData.data as TripData, event);
+                        } else if (clickedObjectUserData.clickContext === 'TRIP_DESTINATION' && typeof componentOptionsForClickedObject.onDestinationDiskClick === 'function') {
+                            (componentOptionsForClickedObject.onDestinationDiskClick as (data: TripData, event: MouseEvent) => void)(clickedObjectUserData.data as TripData, event);
+                        } else if (clickedObjectUserData.clickContext === 'LOCATION_MARKER' && typeof componentOptionsForClickedObject.onDiskClick === 'function') {
+                            (componentOptionsForClickedObject.onDiskClick as (data: LocationMarkerData, event: MouseEvent) => void)(clickedObjectUserData.data as LocationMarkerData, event);
+                        }
+                    } catch (e) {
+                        console.error("MapVisualizer: Error in custom click handler:", e);
+                    }
+                }
+
+                // If a popup was just closed by this click, that was its main job for UI interaction.
+                // Or, if hover popups are enabled for this object, hover will manage the popup.
+                if (didClosePopup || componentOptionsForClickedObject?.showPopupOnHover) {
                     return; 
                 }
             }
         } catch (error) {
             console.error("MapVisualizer: Error during pre-click raycasting for hover check:", error);
-            // Proceed with normal click handling if pre-check fails
         }
 
-        // If we reach here, it means no popup was open, AND hover-to-popup is NOT enabled for the target.
-        // So, proceed with click-to-open logic.
-        this.mouse.copy(currentMouse); // Update the main mouse vector for subsequent logic
+        // This only runs if an object was hit, no popup was closed by this click, 
+        // AND showPopupOnHover is false for the clicked object.
+        if (clickedObjectUserData && !didClosePopup) { 
+            this.mouse.copy(currentMouse); 
 
-        try {
-            const matrixInverse = this.lastProjectionMatrix.clone().invert();
-            const nearPoint = new THREE.Vector3(this.mouse.x, this.mouse.y, -1).applyMatrix4(matrixInverse);
-            const farPoint = new THREE.Vector3(this.mouse.x, this.mouse.y, 1).applyMatrix4(matrixInverse);
-            const direction = farPoint.clone().sub(nearPoint).normalize();
-            this.raycaster.set(nearPoint, direction);
+            // Standard click-to-open popup logic (raycast again or use previous results)
+            // For safety and clarity, re-evaluate with the main raycaster if not already done
+            // or ensure clickedObjectUserData is sufficient.
+            // Assuming clickedObjectUserData is from a reliable intersection check for the current click:
 
-            const intersects = this.raycaster.intersectObjects(this.allClickableObjects);
-
-            if (intersects.length > 0) {
-                const firstIntersect = intersects[0].object as THREE.Mesh;
-                const userData = firstIntersect.userData as ClickableDiskUserData;
-
-                if (userData && userData.clickContext && userData.data && userData.worldPosition) {
-                    const activeVis = this.activeVisualizations.get(userData.componentId);
-                    if (!activeVis) {
-                        console.warn(`Clicked object belongs to a no longer active/found visualization component ID: ${userData.componentId}`);
-                        return;
-                    }
-                    userData.componentOptions = activeVis.config.options;
-
-                    // This is a click-opened popup
-                    console.log(`Clicked ${userData.clickContext} (click-to-open):`, userData.data);
-                    this.activePopupTarget = userData;
-                    this.isPopupOpenedByHover = false; // Explicitly false for click
-                    this._populatePopupContent();
-                    this._updatePopupPosition();
-                } else {
-                    console.warn("Clicked object missing expected userData structure:", firstIntersect.userData);
+            if (clickedObjectUserData.clickContext && clickedObjectUserData.data && clickedObjectUserData.worldPosition) {
+                const activeVis = this.activeVisualizations.get(clickedObjectUserData.componentId);
+                if (!activeVis) {
+                    console.warn(`Clicked object for popup belongs to a no longer active visualization ID: ${clickedObjectUserData.componentId}`);
+                    return;
                 }
+                // Ensure componentOptions are fresh from the active visualization for the popup
+                clickedObjectUserData.componentOptions = activeVis.config.options;
+
+                console.log(`Clicked ${clickedObjectUserData.clickContext} (click-to-open popup):`, clickedObjectUserData.data);
+                this.activePopupTarget = clickedObjectUserData;
+                this.isPopupOpenedByHover = false; 
+                this._populatePopupContent();
+                this._updatePopupPosition();
+            } else {
+                console.warn("Clicked object missing expected userData for popup:", clickedObjectUserData);
             }
-        } catch (error) {
-            console.error("MapVisualizer: Error during raycasting or click processing:", error);
-            this.activePopupTarget = null;
-            this.isPopupOpenedByHover = false;
-            this._updatePopupPosition();
+        } else if (!clickedObjectUserData) {
+            // Clicked on empty space, do nothing further for popups
         }
     }
 
@@ -2128,7 +2129,7 @@ export class MapVisualizer {
     // --- NEW: Method to update visualization options --- 
     public updateVisualizationOptions(
         id: string,
-        newOptions: Partial<TripLinesOptions | LocationMarkerOptions | PolygonAreasOptions>
+        newOptions: Partial<VisualComponent['options']>
     ): void {
         const activeVis = this.activeVisualizations.get(id);
         if (!activeVis) {
@@ -2139,16 +2140,54 @@ export class MapVisualizer {
         console.log(`MapVisualizer: Updating options for visualization ID: ${id}`, newOptions);
 
         // Merge new options into the existing configuration's options object
-        activeVis.config.options = {
-            ...activeVis.config.options, // Spread existing options first
-            ...newOptions                // Then spread new options to override/add
+        // Ensure the options are correctly typed after merging.
+        const mergedOptions = {
+            ...activeVis.config.options,
+            ...newOptions
         };
 
-        const updatedConfigForReAdding = { ...activeVis.config }; 
+        // Create a new config object with the merged options
+        const updatedConfigForReAdding: VisualComponent = {
+            ...activeVis.config,
+            options: mergedOptions as any // Using 'any' here temporarily to bypass complex union type issues for the assignment
+        };
 
-        this.removeVisualization(id); 
+        // Further refinement based on type to satisfy stricter checks for addVisualization
+        let finalConfig: VisualComponent;
+        switch (activeVis.config.type) {
+            case VisualComponentType.TRIP_LINES:
+                finalConfig = { 
+                    ...updatedConfigForReAdding, 
+                    type: VisualComponentType.TRIP_LINES, 
+                    options: mergedOptions as TripLinesOptions,
+                    data: activeVis.config.data as TripData[] // Explicitly cast data
+                };
+                break;
+            case VisualComponentType.LOCATION_MARKERS:
+                finalConfig = { 
+                    ...updatedConfigForReAdding, 
+                    type: VisualComponentType.LOCATION_MARKERS, 
+                    options: mergedOptions as LocationMarkerOptions,
+                    data: activeVis.config.data as LocationMarkerData[] // Explicitly cast data
+                };
+                break;
+            case VisualComponentType.POLYGON_AREAS:
+                finalConfig = { 
+                    ...updatedConfigForReAdding, 
+                    type: VisualComponentType.POLYGON_AREAS, 
+                    options: mergedOptions as PolygonAreasOptions,
+                    data: activeVis.config.data as PolygonData[] // Explicitly cast data
+                }; 
+                break;
+            default:
+                // This case should not be reached if all VisualComponentType values are handled above.
+                console.error(`MapVisualizer: Encountered an unhandled component type in updateVisualizationOptions. Component ID: ${id}`);
+                return;
+        }
 
-        this.addVisualization(updatedConfigForReAdding as VisualComponent);
+        this.removeVisualization(id);
+
+        this.addVisualization(finalConfig);
 
         console.log(`MapVisualizer: Visualization '${id}' updated and re-added.`);
         this.map?.triggerRepaint();

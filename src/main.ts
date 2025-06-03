@@ -78,7 +78,18 @@ const sampleTripsWithVariations: TripLinesVisualComponent = {
         
         disksClickable: true,
         showPopupOnHover: true,
-        popupDisplayProperties: ['originName', 'destinationName'],
+        onOriginDiskClick: (data, event) => {
+            console.log(`ORIGIN disk clicked for trip: ${data.id} (Origin: ${data.originName})`);
+            console.log('Origin click - TripData:', data);
+            console.log('Origin click - MouseEvent:', event);
+            // Example: alert(`Clicked Origin of Trip: ${data.originName || data.id}`);
+        },
+        onDestinationDiskClick: (data, event) => {
+            console.log(`DESTINATION disk clicked for trip: ${data.id} (Destination: ${data.destinationName})`);
+            console.log('Destination click - TripData:', data);
+            console.log('Destination click - MouseEvent:', event);
+            // Example: alert(`Clicked Destination of Trip: ${data.destinationName || data.id}`);
+        },
     }
 };
 

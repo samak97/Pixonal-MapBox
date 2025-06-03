@@ -67,6 +67,8 @@ export interface TripLinesOptions {
   disksClickable?: boolean;        // Are these disks clickable? Default: true if drawn
   popupDisplayProperties?: string[]; // NEW: Array of TripData property keys to show in popup
   showPopupOnHover?: boolean; // If true, popup appears on hover, and click is disabled for popup. Defaults to false.
+  onOriginDiskClick?: (data: TripData, event: MouseEvent) => void; // NEW: Custom click handler for trip origin disks
+  onDestinationDiskClick?: (data: TripData, event: MouseEvent) => void; // NEW: Custom click handler for trip destination disks
 }
 
 // --- Location Marker Specific Types (Example for future expansion) ---
@@ -115,6 +117,7 @@ export interface LocationMarkerOptions {
   popupContent?: (data: LocationMarkerData) => string;
   popupDisplayProperties?: string[];
   showPopupOnHover?: boolean; // If true, popup appears on hover, and click is disabled for popup. Defaults to false.
+  onDiskClick?: (data: LocationMarkerData, event: MouseEvent) => void; // NEW: Custom click handler for location marker disks
 }
 
 // --- Polygon Areas Specific Types ---
