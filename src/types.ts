@@ -27,6 +27,9 @@ export interface TripData {
   particleColor: number;
   particleThickness: number;
   animationSpeed: number;
+  // Individual disc radius properties for fine-grained control
+  originDiskRadius?: number; // Radius for origin disc (overrides global diskRadius)
+  destinationDiskRadius?: number; // Radius for destination disc (overrides global diskRadius)
   // The following properties were too specific and better handled by options
   // animatedParticle: true, // This was a literal type, not flexible
   // particleColor: 0xffffff,

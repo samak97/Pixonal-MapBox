@@ -599,7 +599,10 @@ export class MapVisualizer {
         if (opts.drawOriginDisk) {
           const originDiskElements = this._createDiskVisualization({
             worldPosition: startPos,
-            radius: defaultDiskRadius,
+            radius:
+              trip.originDiskRadius !== undefined
+                ? trip.originDiskRadius
+                : defaultDiskRadius,
             height: defaultDiskHeight,
             fillColor: new THREE.Color(
               opts.originDiskColor !== undefined
@@ -639,7 +642,10 @@ export class MapVisualizer {
         if (opts.drawDestinationDisk) {
           const destDiskElements = this._createDiskVisualization({
             worldPosition: endPos,
-            radius: defaultDiskRadius,
+            radius:
+              trip.destinationDiskRadius !== undefined
+                ? trip.destinationDiskRadius
+                : defaultDiskRadius,
             height: defaultDiskHeight,
             fillColor: new THREE.Color(
               opts.destinationDiskColor !== undefined

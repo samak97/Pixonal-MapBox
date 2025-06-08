@@ -114,6 +114,8 @@ const dashedTrips: TripLinesVisualComponent = {
       particleColor: 0xff9ff3,
       particleThickness: 2,
       animationSpeed: 0.0002,
+      originDiskRadius: 600,
+      destinationDiskRadius: 400,
     },
     {
       id: 'trip-dashed-2',
