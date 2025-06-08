@@ -37,34 +37,34 @@ export interface TripData {
 
 /** Options specific to the TRIP_LINES visualization type. */
 export interface TripLinesOptions {
-  lineColor?: number | string;         // Default or specific color for base lines
-  lineThickness?: number;        // Thickness for base lines
-  dashed?: boolean;              // NEW: Whether to render lines as dashed
-  dashSize?: number;             // NEW: Size of dashes (default: 3)
-  gapSize?: number;              // NEW: Size of gaps between dashes (default: 1)
-  animatedParticle?: boolean;      // Enable/disable particle animation
+  lineColor?: number | string; // Default or specific color for base lines
+  lineThickness?: number; // Thickness for base lines
+  dashed?: boolean; // NEW: Whether to render lines as dashed
+  dashSize?: number; // NEW: Size of dashes (default: 3)
+  gapSize?: number; // NEW: Size of gaps between dashes (default: 1)
+  animatedParticle?: boolean; // Enable/disable particle animation
   particleColor?: number | string; // Color for animated particles
-  particleThickness?: number;    // Thickness for animated particles
-  animationSpeed?: number;       // Factor to control animation speed (e.g., 0.0001 is default)
-  
+  particleThickness?: number; // Thickness for animated particles
+  animationSpeed?: number; // Factor to control animation speed (e.g., 0.0001 is default)
+
   // Options for disks at origin/destination of trips
-  drawOriginDisk?: boolean;        // Default: false
-  drawDestinationDisk?: boolean;   // Default: false
-  diskColor?: number | string;     // Common color for origin and destination disks. Can be overridden by specific colors below.
+  drawOriginDisk?: boolean; // Default: false
+  drawDestinationDisk?: boolean; // Default: false
+  diskColor?: number | string; // Common color for origin and destination disks. Can be overridden by specific colors below.
   originDiskColor?: number | string; // Specific color for origin disk, overrides diskColor
   destinationDiskColor?: number | string; // Specific color for destination disk, overrides diskColor
-  diskRadius?: number;             // Common radius. Default: 50 (world units)
-  diskHeight?: number;             // NEW: Height of the disk cylinders. Default: 10 (world units)
-  diskOpacity?: number;            // Common opacity. Default: 0.7
+  diskRadius?: number; // Common radius. Default: 50 (world units)
+  diskHeight?: number; // NEW: Height of the disk cylinders. Default: 10 (world units)
+  diskOpacity?: number; // Common opacity. Default: 0.7
   diskOutlineColor?: number | string; // Common outline color. Default: slightly darker diskColor or white
-  diskOutlineThickness?: number;   // Thickness for disk outlines (uses Line2, default 1-2px)
-  
+  diskOutlineThickness?: number; // Thickness for disk outlines (uses Line2, default 1-2px)
+
   // Inner disc (top face) appearance for thick discs
   innerDiscRadiusFactor?: number; // 0.0-1.0, fraction of main radius (default: 0.7)
   innerDiscColor?: number | string; // Color for the inner disc (default: white)
   innerDiscOpacity?: number; // Opacity for the inner disc (default: 0.8)
-  
-  disksClickable?: boolean;        // Are these disks clickable? Default: true if drawn
+
+  disksClickable?: boolean; // Are these disks clickable? Default: true if drawn
   popupDisplayProperties?: string[]; // NEW: Array of TripData property keys to show in popup
   showPopupOnHover?: boolean; // If true, popup appears on hover, and click is disabled for popup. Defaults to false.
   onOriginDiskClick?: (data: TripData, event: MouseEvent) => void; // NEW: Custom click handler for trip origin disks
@@ -144,28 +144,28 @@ export interface PolygonAreasOptions {
   maxHeight?: number; // Maximum height for polygons (default: 500)
   heightMultiplier?: number; // Multiplier for the value to determine height (default: 1000)
   normalizeValues?: boolean; // Whether to normalize values to 0-1 range (default: true)
-  
+
   // Colors
   lowColor?: number | string; // Color for low values (default: 0x3a097b)
   highColor?: number | string; // Color for high values (default: 0x25c1e6)
   opacity?: number; // Overall opacity (default: 0.8)
-  
+
   // Geometry options
   extrudeDepth?: number; // Base extrude depth before height scaling (default: 1)
   bevelEnabled?: boolean; // Enable beveling on edges (default: true)
   bevelSize?: number; // Size of bevel (default: 50)
   bevelThickness?: number; // Thickness of bevel (default: 0.04)
   bevelSegments?: number; // Number of bevel segments (default: 4)
-  
+
   // Outline
   showOutline?: boolean; // Whether to show polygon outlines (default: true)
   outlineColor?: number | string; // Color for outlines (default: 0xffffff)
   outlineThickness?: number; // Thickness for outlines (default: 1)
   outlineOpacity?: number; // Opacity for outlines (default: 0.6)
-  
+
   // Interaction
   clickable?: boolean; // Whether polygons are clickable (default: true)
-  
+
   // Popup configuration
   popupContent?: (data: PolygonData) => string;
   popupDisplayProperties?: string[]; // Array of PolygonData property keys to show in popup
@@ -184,7 +184,8 @@ export interface BaseVisualComponentOptions {
  * Base interface for a visual component. Specific components extend this.
  * Uses a discriminated union based on the 'type' property.
  */
-interface BaseVisualComponent<Type extends VisualComponentType, Data, Options> extends BaseVisualComponentOptions {
+interface BaseVisualComponent<Type extends VisualComponentType, Data, Options>
+  extends BaseVisualComponentOptions {
   type: Type;
   data: Data;
   options?: Options;
@@ -213,14 +214,12 @@ export type PolygonAreasVisualComponent = BaseVisualComponent<
   PolygonAreasOptions // Specific options for polygon areas
 >;
 
-
 /** The main type representing any visual component the library can handle. */
 export type VisualComponent =
   | TripLinesVisualComponent
   | LocationMarkerVisualComponent
   | PolygonAreasVisualComponent; // Add other types here later
-  // | HeatmapVisualComponent // Example
-
+// | HeatmapVisualComponent // Example
 
 // --- Internal Library Types (Not typically used by the library consumer) ---
 
@@ -232,26 +231,26 @@ export interface InternalLocationInfo {
   // References to associated VisualComponent IDs?
   // References to created 3D objects (marker, click plate)?
   threeDObjects?: {
-      markerFill?: THREE.Mesh;
-      markerOutline?: THREE.LineSegments;
-      clickPlate?: THREE.Mesh;
+    markerFill?: THREE.Mesh;
+    markerOutline?: THREE.LineSegments;
+    clickPlate?: THREE.Mesh;
   };
   isClickable?: boolean; // Determined by associated visualizations
-  isVisible?: boolean;   // Determined by associated visualizations
+  isVisible?: boolean; // Determined by associated visualizations
 }
 
 /** Internal structure to hold state about an active visualization. */
 export interface ActiveVisualization {
-    id: string;
-    type: VisualComponentType;
-    config: VisualComponent; // The original config object
-    threeDObjects: THREE.Object3D[]; // Array of root objects created for this vis
-    clickableObjects?: THREE.Mesh[]; // Specific objects within this vis that are targets for raycasting
-    // Add a new field to distinguish click context for popups
-    // We'll refine this when updating activePopupTarget in MapVisualizer.ts
-    // clickContext?: 'LOCATION_MARKER' | 'TRIP_ORIGIN' | 'TRIP_DESTINATION'; 
-    locationKeys?: Set<string>; // Set of location keys used by this vis (for cleanup)
-    animationData?: any[]; // Specific animation state if needed
+  id: string;
+  type: VisualComponentType;
+  config: VisualComponent; // The original config object
+  threeDObjects: THREE.Object3D[]; // Array of root objects created for this vis
+  clickableObjects?: THREE.Mesh[]; // Specific objects within this vis that are targets for raycasting
+  // Add a new field to distinguish click context for popups
+  // We'll refine this when updating activePopupTarget in MapVisualizer.ts
+  // clickContext?: 'LOCATION_MARKER' | 'TRIP_ORIGIN' | 'TRIP_DESTINATION';
+  locationKeys?: Set<string>; // Set of location keys used by this vis (for cleanup)
+  animationData?: any[]; // Specific animation state if needed
 }
 
 export interface InitialMapOptions {
@@ -262,4 +261,5 @@ export interface InitialMapOptions {
   style?: string; // Optional, with a default in the library
   mapContainerId: string; // ID of the HTML element for the map
   mapboxAccessToken: string;
-} 
+  interactive?: boolean; // Optional, allows controlling map interaction
+}
