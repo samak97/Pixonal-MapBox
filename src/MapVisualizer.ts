@@ -34,6 +34,7 @@ const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Or make this config
 const HIGHLIGHT_COUNTRY_COLOR_DEFAULT = '#FF0000';
 const HIGHLIGHT_COUNTRY_OPACITY_DEFAULT = 0.5;
 const HIGHLIGHT_COUNTRY_OUTLINE_COLOR_DEFAULT = '#FF0000';
+const HIGHLIGHT_COUNTRY_OUTLINE_THICKNESS_DEFAULT = 1;
 
 // --- NEW Type for Clickable Disk UserData ---
 interface ClickableDiskUserData {
@@ -206,13 +207,28 @@ export class MapVisualizer {
           paint: {
             'fill-color': HIGHLIGHT_COUNTRY_COLOR_DEFAULT,
             'fill-opacity': HIGHLIGHT_COUNTRY_OPACITY_DEFAULT,
-            'fill-outline-color': HIGHLIGHT_COUNTRY_OUTLINE_COLOR_DEFAULT,
             'fill-antialias': true,
           },
         },
         'country-label'
       );
-      this.clearCountryHighlights
+      this.map.addLayer(  // Add country boundaries outline layer to highlight countries
+        {
+          id: 'country-boundaries-outline',
+          source: {
+            type: 'vector',
+            url: 'mapbox://mapbox.country-boundaries-v1',
+          },
+          'source-layer': 'country_boundaries',
+          type: 'line',
+          paint: {
+            'line-color': HIGHLIGHT_COUNTRY_OUTLINE_COLOR_DEFAULT,
+            'line-width': HIGHLIGHT_COUNTRY_OUTLINE_THICKNESS_DEFAULT,
+          },
+        },
+        'country-label'
+      );
+      this.clearCountryHighlights();
 
       console.log('MapVisualizer: Three.js custom layer added to map.');
 
@@ -287,11 +303,12 @@ export class MapVisualizer {
     // At this point, the library is ready. Visualizations will be added via public methods.
   }
 
-  //Set the country boundaries layer color and opacity
-  public setCountryBoundariesLayerColorsAndOpacity(color: string, opacity: number, outlineColor: string): void {
+  //Set the country boundaries layer color, opacity and outline
+  public setCountryBoundariesLayerColorsAndOpacity(color: string, opacity: number, outlineColor: string, outlineThickness: number = 1): void {
     this.map?.setPaintProperty('country-boundaries', 'fill-color', color);
     this.map?.setPaintProperty('country-boundaries', 'fill-opacity', opacity);
-    this.map?.setPaintProperty('country-boundaries', 'fill-outline-color', outlineColor);
+    this.map?.setPaintProperty('country-boundaries-outline', 'line-color', outlineColor);
+    this.map?.setPaintProperty('country-boundaries-outline', 'line-width', outlineThickness);
   }
 
   //Clear all country highlights
@@ -301,11 +318,21 @@ export class MapVisualizer {
       "iso_3166_1_alpha_3",
       '',
     ]);
+    this.map?.setFilter('country-boundaries-outline', [
+      "in",
+      "iso_3166_1_alpha_3",
+      '',
+    ]);
   }
 
   //Highlight a country on the map
   public highlightCountry(CountryConfig: CountryViewConfig): void {
     this.map?.setFilter('country-boundaries', [
+      "in",
+      "iso_3166_1_alpha_3",
+      CountryConfig.iso_3166_1_alpha_3,
+    ]);
+    this.map?.setFilter('country-boundaries-outline', [
       "in",
       "iso_3166_1_alpha_3",
       CountryConfig.iso_3166_1_alpha_3,
