@@ -24,6 +24,10 @@ export enum Country {
   CZECH_REPUBLIC = 'CZECH_REPUBLIC',
   PORTUGAL = 'PORTUGAL',
   GREECE = 'GREECE',
+  RUSSIA = 'RUSSIA',
+  UKRAINE = 'UKRAINE',
+  FINLAND = 'FINLAND',
+  IRELAND = 'IRELAND',
 
   // Asia
   CHINA = 'CHINA',
@@ -36,6 +40,8 @@ export enum Country {
   INDONESIA = 'INDONESIA',
   PHILIPPINES = 'PHILIPPINES',
   VIETNAM = 'VIETNAM',
+  PAKISTAN = 'PAKISTAN',
+  BANGLADESH = 'BANGLADESH',
 
   // Middle East
   SAUDI_ARABIA = 'SAUDI_ARABIA',
@@ -54,6 +60,8 @@ export enum Country {
   MOROCCO = 'MOROCCO',
   NIGERIA = 'NIGERIA',
   KENYA = 'KENYA',
+  ETHIOPIA = 'ETHIOPIA',
+  ALGERIA = 'ALGERIA',
 
   // Oceania
   AUSTRALIA = 'AUSTRALIA',
@@ -65,6 +73,7 @@ export enum Country {
   CHILE = 'CHILE',
   COLOMBIA = 'COLOMBIA',
   PERU = 'PERU',
+  VENEZUELA = 'VENEZUELA',
 }
 
 /** Country view configuration interface */
@@ -84,7 +93,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.UNITED_STATES]: {
     name: 'United States',
     center: { lng: -95.7129, lat: 37.0902 },
-    zoom: 3.5,
+    zoom: 3,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -108,7 +117,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.MEXICO]: {
     name: 'Mexico',
     center: { lng: -102.5528, lat: 23.6345 },
-    zoom: 5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -122,7 +131,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.GERMANY]: {
     name: 'Germany',
     center: { lng: 10.4515, lat: 51.1657 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -134,7 +143,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.FRANCE]: {
     name: 'France',
     center: { lng: 2.2137, lat: 46.2276 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -146,7 +155,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.UNITED_KINGDOM]: {
     name: 'United Kingdom',
     center: { lng: -3.436, lat: 55.3781 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -158,7 +167,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.ITALY]: {
     name: 'Italy',
     center: { lng: 12.5674, lat: 41.8719 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -170,7 +179,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.SPAIN]: {
     name: 'Spain',
     center: { lng: -3.7492, lat: 40.4637 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -182,7 +191,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.NETHERLANDS]: {
     name: 'Netherlands',
     center: { lng: 5.2913, lat: 52.1326 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'NLD',
@@ -190,7 +199,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.SWITZERLAND]: {
     name: 'Switzerland',
     center: { lng: 8.2275, lat: 46.8182 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 60,
     bearing: 0,
     iso_3166_1_alpha_3: 'CHE',
@@ -198,7 +207,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.AUSTRIA]: {
     name: 'Austria',
     center: { lng: 14.5501, lat: 47.5162 },
-    zoom: 7,
+    zoom: 4,
     pitch: 60,
     bearing: 0,
     iso_3166_1_alpha_3: 'AUT',
@@ -206,7 +215,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.BELGIUM]: {
     name: 'Belgium',
     center: { lng: 4.4699, lat: 50.5039 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'BEL',
@@ -214,7 +223,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.SWEDEN]: {
     name: 'Sweden',
     center: { lng: 18.6435, lat: 60.1282 },
-    zoom: 5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'SWE',
@@ -222,7 +231,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.NORWAY]: {
     name: 'Norway',
     center: { lng: 9.5018, lat: 60.472 },
-    zoom: 5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'NOR',
@@ -230,7 +239,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.DENMARK]: {
     name: 'Denmark',
     center: { lng: 9.5018, lat: 56.2639 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'DNK',
@@ -238,7 +247,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.POLAND]: {
     name: 'Poland',
     center: { lng: 19.1343, lat: 51.9194 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'POL',
@@ -246,7 +255,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.CZECH_REPUBLIC]: {
     name: 'Czech Republic',
     center: { lng: 15.473, lat: 49.8175 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'CZE',
@@ -254,7 +263,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.PORTUGAL]: {
     name: 'Portugal',
     center: { lng: -8.2245, lat: 39.3999 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'PRT',
@@ -262,17 +271,65 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.GREECE]: {
     name: 'Greece',
     center: { lng: 21.8243, lat: 39.0742 },
-    zoom: 6.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'GRC',
+  },
+  [Country.RUSSIA]: {
+    name: 'Russia',
+    center: { lng: 105.3188, lat: 55.1572 },
+    zoom: 3,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [40, 41],
+      [180, 81],
+    ],
+    iso_3166_1_alpha_3: 'RUS',
+  },
+  [Country.UKRAINE]: {
+    name: 'Ukraine',
+    center: { lng: 25.3333, lat: 48.3667 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [22, 44],
+      [40, 52],
+    ],
+    iso_3166_1_alpha_3: 'UKR',
+  },
+  [Country.FINLAND]: {
+    name: 'Finland',
+    center: { lng: 25.7617, lat: 65.5075 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [20, 59],
+      [32, 70],
+    ],
+    iso_3166_1_alpha_3: 'FIN',
+  },
+  [Country.IRELAND]: {
+    name: 'Ireland',
+    center: { lng: -7.4237, lat: 53.1424 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [-11.0, 51.3],
+      [-5.3, 55.4],
+    ],
+    iso_3166_1_alpha_3: 'IRL',
   },
 
   // Asia
   [Country.CHINA]: {
     name: 'China',
     center: { lng: 104.1954, lat: 35.8617 },
-    zoom: 4,
+    zoom: 3.5,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -284,7 +341,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.JAPAN]: {
     name: 'Japan',
     center: { lng: 138.2529, lat: 36.2048 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -296,7 +353,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.SOUTH_KOREA]: {
     name: 'South Korea',
     center: { lng: 127.7669, lat: 35.9078 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'KOR',
@@ -304,7 +361,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.INDIA]: {
     name: 'India',
     center: { lng: 78.9629, lat: 20.5937 },
-    zoom: 4.5,
+    zoom: 3.5,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -316,7 +373,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.THAILAND]: {
     name: 'Thailand',
     center: { lng: 100.9925, lat: 15.87 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'THA',
@@ -332,7 +389,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.MALAYSIA]: {
     name: 'Malaysia',
     center: { lng: 101.9758, lat: 4.2105 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'MYS',
@@ -348,7 +405,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.PHILIPPINES]: {
     name: 'Philippines',
     center: { lng: 121.774, lat: 12.8797 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'PHL',
@@ -356,17 +413,41 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.VIETNAM]: {
     name: 'Vietnam',
     center: { lng: 108.2772, lat: 14.0583 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'VNM',
+  },
+  [Country.PAKISTAN]: {
+    name: 'Pakistan',
+    center: { lng: 72.8523, lat: 30.3753 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [60, 23],
+      [80, 37],
+    ],
+    iso_3166_1_alpha_3: 'PAK',
+  },
+  [Country.BANGLADESH]: {
+    name: 'Bangladesh',
+    center: { lng: 90.4125, lat: 23.7104 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [88, 20],
+      [92, 26],
+    ],
+    iso_3166_1_alpha_3: 'BGD',
   },
 
   // Middle East
   [Country.SAUDI_ARABIA]: {
     name: 'Saudi Arabia',
     center: { lng: 45.0792, lat: 23.8859 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -378,7 +459,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.UAE]: {
     name: 'United Arab Emirates',
     center: { lng: 53.8478, lat: 23.4241 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'ARE',
@@ -386,7 +467,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.QATAR]: {
     name: 'Qatar',
     center: { lng: 51.1839, lat: 25.3548 },
-    zoom: 9,
+    zoom: 4,
     pitch: 60,
     bearing: 0,
     iso_3166_1_alpha_3: 'QAT',
@@ -394,7 +475,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.KUWAIT]: {
     name: 'Kuwait',
     center: { lng: 47.4818, lat: 29.3117 },
-    zoom: 8,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'KWT',
@@ -410,15 +491,15 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.OMAN]: {
     name: 'Oman',
     center: { lng: 55.9754, lat: 21.4735 },
-    zoom: 6.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'OMN',
   },
   [Country.ISRAEL]: {
-    name: 'Israel',
+    name: 'Palestine',
     center: { lng: 34.8516, lat: 32.4279 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'ISR',
@@ -426,7 +507,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.TURKEY]: {
     name: 'Turkey',
     center: { lng: 35.2433, lat: 38.9637 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'TUR',
@@ -434,7 +515,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.IRAN]: {
     name: 'Iran',
     center: { lng: 53.688, lat: 32.4279 },
-    zoom: 5.5,
+    zoom: 3.5,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'IRN',
@@ -444,7 +525,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.SOUTH_AFRICA]: {
     name: 'South Africa',
     center: { lng: 22.9375, lat: -30.5595 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'ZAF',
@@ -452,7 +533,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.EGYPT]: {
     name: 'Egypt',
     center: { lng: 30.8025, lat: 26.8206 },
-    zoom: 6,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'EGY',
@@ -460,7 +541,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.MOROCCO]: {
     name: 'Morocco',
     center: { lng: -7.0926, lat: 31.7917 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'MAR',
@@ -468,7 +549,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.NIGERIA]: {
     name: 'Nigeria',
     center: { lng: 8.6753, lat: 9.082 },
-    zoom: 6,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'NGA',
@@ -476,17 +557,33 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.KENYA]: {
     name: 'Kenya',
     center: { lng: 37.9062, lat: -0.0236 },
-    zoom: 6.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'KEN',
+  },
+  [Country.ETHIOPIA]: {
+    name: 'Ethiopia',
+    center: { lng: 38.7577, lat: 8.9806 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    iso_3166_1_alpha_3: 'ETH',
+  },
+  [Country.ALGERIA]: {
+    name: 'Algeria',
+    center: { lng: 2.1589, lat: 26.8206 },
+    zoom: 3.5,
+    pitch: 0,
+    bearing: 0,
+    iso_3166_1_alpha_3: 'DZA',
   },
 
   // Oceania
   [Country.AUSTRALIA]: {
     name: 'Australia',
     center: { lng: 133.7751, lat: -25.2744 },
-    zoom: 4,
+    zoom: 3.5,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -498,7 +595,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.NEW_ZEALAND]: {
     name: 'New Zealand',
     center: { lng: 174.886, lat: -40.9006 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'NZL',
@@ -508,7 +605,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.BRAZIL]: {
     name: 'Brazil',
     center: { lng: -51.9253, lat: -14.235 },
-    zoom: 4,
+    zoom: 3,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -536,7 +633,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.COLOMBIA]: {
     name: 'Colombia',
     center: { lng: -74.2973, lat: 4.5709 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'COL',
@@ -544,10 +641,18 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
   [Country.PERU]: {
     name: 'Peru',
     center: { lng: -75.0152, lat: -9.19 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'PER',
+  },
+  [Country.VENEZUELA]: {
+    name: 'Venezuela',
+    center: { lng: -66.5857, lat: 6.4238 },
+    zoom: 4,
+    pitch: 45,
+    bearing: 0,
+    iso_3166_1_alpha_3: 'VEN',
   },
 };
 
@@ -557,7 +662,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'United States': {
     name: 'United States',
     center: { lng: -95.7129, lat: 37.0902 },
-    zoom: 3.5,
+    zoom: 3,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -581,7 +686,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Mexico: {
     name: 'Mexico',
     center: { lng: -102.5528, lat: 23.6345 },
-    zoom: 5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -595,7 +700,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Germany: {
     name: 'Germany',
     center: { lng: 10.4515, lat: 51.1657 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -607,7 +712,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   France: {
     name: 'France',
     center: { lng: 2.2137, lat: 46.2276 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -619,7 +724,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'United Kingdom': {
     name: 'United Kingdom',
     center: { lng: -3.436, lat: 55.3781 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -631,7 +736,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Italy: {
     name: 'Italy',
     center: { lng: 12.5674, lat: 41.8719 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -643,7 +748,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Spain: {
     name: 'Spain',
     center: { lng: -3.7492, lat: 40.4637 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -655,7 +760,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Netherlands: {
     name: 'Netherlands',
     center: { lng: 5.2913, lat: 52.1326 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'NLD',
@@ -663,7 +768,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Switzerland: {
     name: 'Switzerland',
     center: { lng: 8.2275, lat: 46.8182 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 60,
     bearing: 0,
     iso_3166_1_alpha_3: 'CHE',
@@ -671,7 +776,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Austria: {
     name: 'Austria',
     center: { lng: 14.5501, lat: 47.5162 },
-    zoom: 7,
+    zoom: 4,
     pitch: 60,
     bearing: 0,
     iso_3166_1_alpha_3: 'AUT',
@@ -679,7 +784,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Belgium: {
     name: 'Belgium',
     center: { lng: 4.4699, lat: 50.5039 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'BEL',
@@ -687,7 +792,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Sweden: {
     name: 'Sweden',
     center: { lng: 18.6435, lat: 60.1282 },
-    zoom: 5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'SWE',
@@ -695,7 +800,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Norway: {
     name: 'Norway',
     center: { lng: 9.5018, lat: 60.472 },
-    zoom: 5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'NOR',
@@ -703,7 +808,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Denmark: {
     name: 'Denmark',
     center: { lng: 9.5018, lat: 56.2639 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'DNK',
@@ -711,7 +816,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Poland: {
     name: 'Poland',
     center: { lng: 19.1343, lat: 51.9194 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'POL',
@@ -719,7 +824,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'Czech Republic': {
     name: 'Czech Republic',
     center: { lng: 15.473, lat: 49.8175 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'CZE',
@@ -727,7 +832,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Portugal: {
     name: 'Portugal',
     center: { lng: -8.2245, lat: 39.3999 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'PRT',
@@ -735,17 +840,65 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Greece: {
     name: 'Greece',
     center: { lng: 21.8243, lat: 39.0742 },
-    zoom: 6.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'GRC',
+  },
+  Russia: {
+    name: 'Russia',
+    center: { lng: 105.3188, lat: 55.1572 },
+    zoom: 3,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [40, 41],
+      [180, 81],
+    ],
+    iso_3166_1_alpha_3: 'RUS',
+  },
+  Ukraine: {
+    name: 'Ukraine',
+    center: { lng: 25.3333, lat: 48.3667 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [22, 44],
+      [40, 52],
+    ],
+    iso_3166_1_alpha_3: 'UKR',
+  },
+  Finland: {
+    name: 'Finland',
+    center: { lng: 25.7617, lat: 65.5075 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [20, 59],
+      [32, 70],
+    ],
+    iso_3166_1_alpha_3: 'FIN',
+  },
+  Ireland: {
+    name: 'Ireland',
+    center: { lng: -7.4237, lat: 53.1424 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [-11.0, 51.3],
+      [-5.3, 55.4],
+    ],
+    iso_3166_1_alpha_3: 'IRL',
   },
 
   // Asia
   China: {
     name: 'China',
     center: { lng: 104.1954, lat: 35.8617 },
-    zoom: 4,
+    zoom: 3.5,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -757,7 +910,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Japan: {
     name: 'Japan',
     center: { lng: 138.2529, lat: 36.2048 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     bounds: [
@@ -769,7 +922,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'South Korea': {
     name: 'South Korea',
     center: { lng: 127.7669, lat: 35.9078 },
-    zoom: 7,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'KOR',
@@ -789,7 +942,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Thailand: {
     name: 'Thailand',
     center: { lng: 100.9925, lat: 15.87 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'THA',
@@ -805,7 +958,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Malaysia: {
     name: 'Malaysia',
     center: { lng: 101.9758, lat: 4.2105 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'MYS',
@@ -821,7 +974,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Philippines: {
     name: 'Philippines',
     center: { lng: 121.774, lat: 12.8797 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'PHL',
@@ -829,17 +982,41 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Vietnam: {
     name: 'Vietnam',
     center: { lng: 108.2772, lat: 14.0583 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'VNM',
+  },
+  Pakistan: {
+    name: 'Pakistan',
+    center: { lng: 72.8523, lat: 30.3753 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [60, 23],
+      [80, 37],
+    ],
+    iso_3166_1_alpha_3: 'PAK',
+  },
+  Bangladesh: {
+    name: 'Bangladesh',
+    center: { lng: 90.4125, lat: 23.7104 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    bounds: [
+      [88, 20],
+      [92, 26],
+    ],
+    iso_3166_1_alpha_3: 'BGD',
   },
 
   // Middle East
   'Saudi Arabia': {
     name: 'Saudi Arabia',
     center: { lng: 45.0792, lat: 23.8859 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -851,7 +1028,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'United Arab Emirates': {
     name: 'United Arab Emirates',
     center: { lng: 53.8478, lat: 23.4241 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'ARE',
@@ -859,7 +1036,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Qatar: {
     name: 'Qatar',
     center: { lng: 51.1839, lat: 25.3548 },
-    zoom: 9,
+    zoom: 4,
     pitch: 60,
     bearing: 0,
     iso_3166_1_alpha_3: 'QAT',
@@ -867,7 +1044,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Kuwait: {
     name: 'Kuwait',
     center: { lng: 47.4818, lat: 29.3117 },
-    zoom: 8,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'KWT',
@@ -883,15 +1060,15 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Oman: {
     name: 'Oman',
     center: { lng: 55.9754, lat: 21.4735 },
-    zoom: 6.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'OMN',
   },
-  Israel: {
-    name: 'Israel',
+  Palestine: {
+    name: 'Palestine',
     center: { lng: 34.8516, lat: 32.4279 },
-    zoom: 7.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'ISR',
@@ -899,7 +1076,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Turkey: {
     name: 'Turkey',
     center: { lng: 35.2433, lat: 38.9637 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'TUR',
@@ -907,7 +1084,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Iran: {
     name: 'Iran',
     center: { lng: 53.688, lat: 32.4279 },
-    zoom: 5.5,
+    zoom: 3.5,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'IRN',
@@ -917,7 +1094,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'South Africa': {
     name: 'South Africa',
     center: { lng: 22.9375, lat: -30.5595 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'ZAF',
@@ -925,7 +1102,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Egypt: {
     name: 'Egypt',
     center: { lng: 30.8025, lat: 26.8206 },
-    zoom: 6,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'EGY',
@@ -933,7 +1110,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Morocco: {
     name: 'Morocco',
     center: { lng: -7.0926, lat: 31.7917 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'MAR',
@@ -941,7 +1118,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Nigeria: {
     name: 'Nigeria',
     center: { lng: 8.6753, lat: 9.082 },
-    zoom: 6,
+    zoom: 4,
     pitch: 0,
     bearing: 0,
     iso_3166_1_alpha_3: 'NGA',
@@ -949,10 +1126,26 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Kenya: {
     name: 'Kenya',
     center: { lng: 37.9062, lat: -0.0236 },
-    zoom: 6.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'KEN',
+  },
+  Ethiopia: {
+    name: 'Ethiopia',
+    center: { lng: 38.7577, lat: 8.9806 },
+    zoom: 4,
+    pitch: 0,
+    bearing: 0,
+    iso_3166_1_alpha_3: 'ETH',
+  },
+  Algeria: {
+    name: 'Algeria',
+    center: { lng: 2.1589, lat: 26.8206 },
+    zoom: 3.5,
+    pitch: 0,
+    bearing: 0,
+    iso_3166_1_alpha_3: 'DZA',
   },
 
   // Oceania
@@ -971,7 +1164,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'New Zealand': {
     name: 'New Zealand',
     center: { lng: 174.886, lat: -40.9006 },
-    zoom: 6,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'NZL',
@@ -1009,7 +1202,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Colombia: {
     name: 'Colombia',
     center: { lng: -74.2973, lat: 4.5709 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'COL',
@@ -1017,10 +1210,18 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Peru: {
     name: 'Peru',
     center: { lng: -75.0152, lat: -9.19 },
-    zoom: 5.5,
+    zoom: 4,
     pitch: 45,
     bearing: 0,
     iso_3166_1_alpha_3: 'PER',
+  },
+  Venezuela: {
+    name: 'Venezuela',
+    center: { lng: -66.5857, lat: 6.4238 },
+    zoom: 4,
+    pitch: 45,
+    bearing: 0,
+    iso_3166_1_alpha_3: 'VEN',
   },
 };
 
