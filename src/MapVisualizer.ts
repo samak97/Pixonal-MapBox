@@ -6,6 +6,7 @@ import * as TWEEN from '@tweenjs/tween.js';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
+import { CountryViewConfig } from './countries';
 
 import MapUtils from './MapUtils';
 import {
@@ -30,6 +31,8 @@ import { Country, getCountryView } from './countries';
 
 const DEFAULT_MAP_STYLE = 'mapbox://styles/mapbox/dark-v11';
 const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Or make this configurable
+const HIGHLIGHT_COUNTRY_COLOR_DEFAULT = '#FF0000';
+const HIGHLIGHT_COUNTRY_OPACITY_DEFAULT = 0.5;
 
 // --- NEW Type for Clickable Disk UserData ---
 interface ClickableDiskUserData {
@@ -190,6 +193,28 @@ export class MapVisualizer {
       };
 
       this.map.addLayer(customLayer, 'waterway-label'); // Add before labels for better layering
+      this.map.addLayer(  // Add country boundaries layer to highlight countries
+        {
+          id: 'country-boundaries',
+          source: {
+            type: 'vector',
+            url: 'mapbox://mapbox.country-boundaries-v1',
+          },
+          'source-layer': 'country_boundaries',
+          type: 'fill',
+          paint: {
+            'fill-color': '#d2361e',
+            'fill-opacity': 0.4,
+          },
+        },
+        'country-label'
+      );
+      this.map.setFilter('country-boundaries', [
+        "in",
+        "iso_3166_1_alpha_3",
+        '',
+      ]);
+
       console.log('MapVisualizer: Three.js custom layer added to map.');
 
       // 7. Add window resize listener
@@ -261,6 +286,30 @@ export class MapVisualizer {
       'MapVisualizer: Three.js scene initialized within custom layer.'
     );
     // At this point, the library is ready. Visualizations will be added via public methods.
+  }
+
+  //Set the country boundaries layer color and opacity
+  public setCountryBoundariesLayerColorOpacity(color: string, opacity: number): void {
+    this.map?.setPaintProperty('country-boundaries', 'fill-color', color);
+    this.map?.setPaintProperty('country-boundaries', 'fill-opacity', opacity);
+  }
+
+  //Clear all country highlights
+  public clearCountryHighlights(): void {
+    this.map?.setFilter('country-boundaries', [
+      "in",
+      "iso_3166_1_alpha_3",
+      '',
+    ]);
+  }
+
+  //Highlight a country on the map
+  public highlightCountry(CountryConfig: CountryViewConfig): void {
+    this.map?.setFilter('country-boundaries', [
+      "in",
+      "iso_3166_1_alpha_3",
+      CountryConfig.iso_3166_1_alpha_3,
+    ]);
   }
 
   // Placeholder for custom layer render
@@ -2403,6 +2452,12 @@ export class MapVisualizer {
         duration: animationDuration,
       });
     }
+    setTimeout(() => {
+      this.highlightCountry(countryConfig);
+    }, 2000);
+    setTimeout(() => {
+      this.clearCountryHighlights();
+    }, 5000);
   }
   // --- END View Switching Methods ---
 
