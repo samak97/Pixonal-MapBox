@@ -207,15 +207,12 @@ export class MapVisualizer {
             'fill-color': HIGHLIGHT_COUNTRY_COLOR_DEFAULT,
             'fill-opacity': HIGHLIGHT_COUNTRY_OPACITY_DEFAULT,
             'fill-outline-color': HIGHLIGHT_COUNTRY_OUTLINE_COLOR_DEFAULT,
+            'fill-antialias': true,
           },
         },
         'country-label'
       );
-      this.map.setFilter('country-boundaries', [
-        "in",
-        "iso_3166_1_alpha_3",
-        '',
-      ]);
+      this.clearCountryHighlights
 
       console.log('MapVisualizer: Three.js custom layer added to map.');
 
