@@ -33,6 +33,7 @@ const DEFAULT_MAP_STYLE = 'mapbox://styles/mapbox/dark-v11';
 const WEB_SOCKET_URL = 'ws://localhost:8080/tripupdates'; // Or make this configurable
 const HIGHLIGHT_COUNTRY_COLOR_DEFAULT = '#FF0000';
 const HIGHLIGHT_COUNTRY_OPACITY_DEFAULT = 0.5;
+const HIGHLIGHT_COUNTRY_OUTLINE_COLOR_DEFAULT = '#FF0000';
 
 // --- NEW Type for Clickable Disk UserData ---
 interface ClickableDiskUserData {
@@ -203,8 +204,9 @@ export class MapVisualizer {
           'source-layer': 'country_boundaries',
           type: 'fill',
           paint: {
-            'fill-color': '#d2361e',
-            'fill-opacity': 0.4,
+            'fill-color': HIGHLIGHT_COUNTRY_COLOR_DEFAULT,
+            'fill-opacity': HIGHLIGHT_COUNTRY_OPACITY_DEFAULT,
+            'fill-outline-color': HIGHLIGHT_COUNTRY_OUTLINE_COLOR_DEFAULT,
           },
         },
         'country-label'
@@ -289,9 +291,10 @@ export class MapVisualizer {
   }
 
   //Set the country boundaries layer color and opacity
-  public setCountryBoundariesLayerColorOpacity(color: string, opacity: number): void {
+  public setCountryBoundariesLayerColorsAndOpacity(color: string, opacity: number, outlineColor: string): void {
     this.map?.setPaintProperty('country-boundaries', 'fill-color', color);
     this.map?.setPaintProperty('country-boundaries', 'fill-opacity', opacity);
+    this.map?.setPaintProperty('country-boundaries', 'fill-outline-color', outlineColor);
   }
 
   //Clear all country highlights
