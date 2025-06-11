@@ -93,7 +93,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
     [Country.UNITED_STATES]: {
         name: 'United States',
         center: { lng: -95.7129, lat: 37.0902 },
-    zoom: 3,
+    zoom: 1.8,
         pitch: 0,
         bearing: 0,
     bounds: [
@@ -105,7 +105,7 @@ export const COUNTRY_VIEWS: Record<Country, CountryViewConfig> = {
     [Country.CANADA]: {
         name: 'Canada',
         center: { lng: -106.3468, lat: 56.1304 },
-        zoom: 3,
+        zoom: 2.5,
         pitch: 0,
         bearing: 0,
     bounds: [
@@ -662,7 +662,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   'United States': {
     name: 'United States',
     center: { lng: -95.7129, lat: 37.0902 },
-    zoom: 3,
+    zoom: 1.8,
     pitch: 0,
     bearing: 0,
     bounds: [
@@ -674,7 +674,7 @@ export const COUNTRY_VIEWS_BY_NAME: Record<string, CountryViewConfig> = {
   Canada: {
     name: 'Canada',
     center: { lng: -106.3468, lat: 56.1304 },
-    zoom: 3,
+    zoom: 2.5,
     pitch: 0,
     bearing: 0,
     bounds: [
