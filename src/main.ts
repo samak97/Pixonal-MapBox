@@ -574,3 +574,27 @@ document.getElementById('singapore-view')?.addEventListener('click', () => {
   console.log('Switching to Singapore view...');
   mapVisualizer.switchToCountryView(Country.SINGAPORE);
 });
+
+// Add event listeners for zoom control buttons
+document.getElementById('zoom-in-btn')?.addEventListener('click', () => {
+  console.log('Zoom In button clicked');
+  if (mapVisualizer) {
+    mapVisualizer.zoomIn();
+  }
+});
+
+document.getElementById('zoom-out-btn')?.addEventListener('click', () => {
+  console.log('Zoom Out button clicked');
+  if (mapVisualizer) {
+    mapVisualizer.zoomOut();
+  }
+});
+
+document.getElementById('reset-view-btn')?.addEventListener('click', () => {
+  console.log('Reset View button clicked');
+  if (mapVisualizer) {
+    mapVisualizer.switchToDefaultView();
+  }
+});
+
+console.log('Zoom control buttons initialized');

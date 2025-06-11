@@ -2446,45 +2446,114 @@ export class MapVisualizer {
     useCustomSettings: boolean = true
   ): void {
     if (!this.map) {
-      console.warn(
-        'MapVisualizer: Map not initialized. Cannot switch to country view.'
-      );
+      console.warn('MapVisualizer: Cannot switch to country view - map not initialized.');
       return;
     }
 
-    const countryConfig = getCountryView(country);
-    if (!countryConfig) {
-      console.error(
-        `MapVisualizer: No configuration found for country: ${country}`
-      );
-      return;
-    }
+    let targetView;
 
-    console.log(`MapVisualizer: Switching to ${countryConfig.name} view...`);
-
-    // Use bounds if available for better framing, otherwise use center/zoom
-    if (countryConfig.bounds) {
-      this.map.fitBounds(countryConfig.bounds, {
-        padding: 50,
-        duration: animationDuration,
-        pitch: useCustomSettings ? countryConfig.pitch || 0 : 0,
-        bearing: useCustomSettings ? countryConfig.bearing || 0 : 0,
-      });
+    if (useCustomSettings) {
+      const countryViewConfig = getCountryView(country);
+      if (!countryViewConfig) {
+        console.warn(`MapVisualizer: No custom view configuration found for country: ${country}`);
+        // Fallback to general view
+        targetView = {
+          center: { lng: 0, lat: 20 },
+          zoom: 2,
+          pitch: 45,
+          bearing: 0,
+        };
+      } else {
+        targetView = {
+          center: countryViewConfig.center,
+          zoom: countryViewConfig.zoom,
+          pitch: countryViewConfig.pitch,
+          bearing: countryViewConfig.bearing,
+        };
+      }
     } else {
-      this.map.flyTo({
-        center: [countryConfig.center.lng, countryConfig.center.lat],
-        zoom: countryConfig.zoom,
-        pitch: useCustomSettings ? countryConfig.pitch || 0 : 0,
-        bearing: useCustomSettings ? countryConfig.bearing || 0 : 0,
-        duration: animationDuration,
-      });
+      // Default view (fallback)
+      targetView = {
+        center: { lng: 0, lat: 20 },
+        zoom: 2,
+        pitch: 45,
+        bearing: 0,
+      };
     }
-    setTimeout(() => {
-      this.highlightCountry(countryConfig);
-    }, 2000);
-    setTimeout(() => {
-      this.clearCountryHighlights();
-    }, 5000);
+
+    this.map.easeTo({
+      center: [targetView.center.lng, targetView.center.lat],
+      zoom: targetView.zoom,
+      pitch: targetView.pitch,
+      bearing: targetView.bearing,
+      duration: animationDuration,
+    });
+
+    console.log(`MapVisualizer: Switching to ${country} view with animation duration ${animationDuration}ms.`);
+  }
+
+  /**
+   * Zoom in the map by one zoom level
+   * @param animationDuration - Duration of the zoom animation in milliseconds
+   */
+  public zoomIn(animationDuration: number = 500): void {
+    if (!this.map) {
+      console.warn('MapVisualizer: Cannot zoom in - map not initialized.');
+      return;
+    }
+
+    const currentZoom = this.map.getZoom();
+    const newZoom = Math.min(currentZoom + 1, this.map.getMaxZoom());
+    
+    this.map.easeTo({
+      zoom: newZoom,
+      duration: animationDuration,
+    });
+
+    console.log(`MapVisualizer: Zooming in from ${currentZoom.toFixed(2)} to ${newZoom.toFixed(2)}.`);
+  }
+
+  /**
+   * Zoom out the map by one zoom level
+   * @param animationDuration - Duration of the zoom animation in milliseconds
+   */
+  public zoomOut(animationDuration: number = 500): void {
+    if (!this.map) {
+      console.warn('MapVisualizer: Cannot zoom out - map not initialized.');
+      return;
+    }
+
+    const currentZoom = this.map.getZoom();
+    const newZoom = Math.max(currentZoom - 1, this.map.getMinZoom());
+    
+    this.map.easeTo({
+      zoom: newZoom,
+      duration: animationDuration,
+    });
+
+    console.log(`MapVisualizer: Zooming out from ${currentZoom.toFixed(2)} to ${newZoom.toFixed(2)}.`);
+  }
+
+  /**
+   * Set the default view configuration that switchToDefaultView() will use
+   * @param center - New default center coordinates
+   * @param zoom - New default zoom level
+   * @param pitch - New default pitch angle
+   * @param bearing - New default bearing angle
+   */
+  public setDefaultView(
+    center: { lng: number; lat: number },
+    zoom: number,
+    pitch: number = 45,
+    bearing: number = 0
+  ): void {
+    // Update the initialMapOptions which is used by switchToDefaultView()
+    this.initialMapOptions.center = center;
+    this.initialMapOptions.zoom = zoom;
+    this.initialMapOptions.pitch = pitch;
+    this.initialMapOptions.bearing = bearing;
+
+    console.log(`MapVisualizer: Default view updated to center: [${center.lng}, ${center.lat}], zoom: ${zoom}, pitch: ${pitch}, bearing: ${bearing}.`);
   }
   // --- END View Switching Methods ---
 
