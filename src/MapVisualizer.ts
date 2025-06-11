@@ -283,14 +283,43 @@ export class MapVisualizer {
       context: gl,
       antialias: true,
       alpha: true, // Ensure transparency against map
+      precision: 'highp', // High precision for better quality
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: false,
+      logarithmicDepthBuffer: true, // Better depth precision
     });
+    
     this.renderer.autoClear = false; // We manage clearing
+    
+    // Enhanced renderer settings for better visual quality
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Support high-DPI displays but cap at 2x for performance
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft shadows
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1;
+    
+    // Enable extensions for better quality if available
+    const extensions = this.renderer.getContext().getSupportedExtensions();
+    if (extensions && extensions.includes('EXT_texture_filter_anisotropic')) {
+      console.log('MapVisualizer: Anisotropic filtering supported');
+    }
 
-    // Add default lights (can be made configurable later)
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
+    // Add enhanced lighting setup
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
     this.scene.add(ambientLight);
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.7);
+    
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
     directionalLight.position.set(0, -70, 100).normalize();
+    directionalLight.castShadow = true;
+    directionalLight.shadow.mapSize.width = 2048;
+    directionalLight.shadow.mapSize.height = 2048;
+    directionalLight.shadow.camera.near = 0.5;
+    directionalLight.shadow.camera.far = 500;
+    directionalLight.shadow.camera.left = -100;
+    directionalLight.shadow.camera.right = 100;
+    directionalLight.shadow.camera.top = 100;
+    directionalLight.shadow.camera.bottom = -100;
     this.scene.add(directionalLight);
 
     this._initializePopupElement(); // Initialize popup div
@@ -298,7 +327,7 @@ export class MapVisualizer {
     this._setupHoverListeners(); // NEW: Add mouse move/leave listeners
 
     console.log(
-      'MapVisualizer: Three.js scene initialized within custom layer.'
+      'MapVisualizer: Three.js scene initialized within custom layer with enhanced quality settings.'
     );
     // At this point, the library is ready. Visualizations will be added via public methods.
   }
@@ -2746,7 +2775,7 @@ export class MapVisualizer {
     } = {} as any;
 
     const zOffset = options.baseZOffset !== undefined ? options.baseZOffset : 1;
-    const diskSegments = 32;
+    const diskSegments = 64; // Increased from 32 for much smoother circles
     const height = options.height !== undefined ? options.height : 0;
 
     // Main fill
@@ -2761,13 +2790,15 @@ export class MapVisualizer {
     } else {
       fillGeometry = new THREE.CircleGeometry(options.radius, diskSegments);
     }
-    const fillMaterial = new THREE.MeshBasicMaterial({
+    const fillMaterial = new THREE.MeshLambertMaterial({
       color: options.fillColor,
       side: THREE.DoubleSide,
       opacity: options.fillOpacity,
       transparent: options.fillOpacity < 1.0,
     });
     const fillMesh = new THREE.Mesh(fillGeometry, fillMaterial);
+    fillMesh.castShadow = true;
+    fillMesh.receiveShadow = true;
     if (height > 0) {
       fillMesh.position.set(
         options.worldPosition.x,
@@ -2832,7 +2863,7 @@ export class MapVisualizer {
         innerDiscRadius,
         diskSegments
       );
-      const innerDiscMaterial = new THREE.MeshBasicMaterial({
+      const innerDiscMaterial = new THREE.MeshLambertMaterial({
         color: innerDiscColor,
         side: THREE.DoubleSide,
         opacity: innerDiscOpacity,
@@ -2843,6 +2874,8 @@ export class MapVisualizer {
         innerDiscGeometry,
         innerDiscMaterial
       );
+      innerDiscMesh.castShadow = true;
+      innerDiscMesh.receiveShadow = true;
       innerDiscMesh.position.set(
         options.worldPosition.x,
         options.worldPosition.y,
