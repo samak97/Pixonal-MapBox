@@ -283,43 +283,16 @@ export class MapVisualizer {
       context: gl,
       antialias: true,
       alpha: true, // Ensure transparency against map
-      precision: 'highp', // High precision for better quality
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: false,
-      logarithmicDepthBuffer: true, // Better depth precision
+      precision: 'highp',
     });
-    
     this.renderer.autoClear = false; // We manage clearing
-    
-    // Enhanced renderer settings for better visual quality
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Support high-DPI displays but cap at 2x for performance
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; // Soft shadows
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1;
-    
-    // Enable extensions for better quality if available
-    const extensions = this.renderer.getContext().getSupportedExtensions();
-    if (extensions && extensions.includes('EXT_texture_filter_anisotropic')) {
-      console.log('MapVisualizer: Anisotropic filtering supported');
-    }
 
-    // Add enhanced lighting setup
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    // Add default lights (can be made configurable later)
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.7);
     this.scene.add(ambientLight);
-    
-    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    const directionalLight = new THREE.DirectionalLight(0xffffff, 0.7);
     directionalLight.position.set(0, -70, 100).normalize();
-    directionalLight.castShadow = true;
-    directionalLight.shadow.mapSize.width = 2048;
-    directionalLight.shadow.mapSize.height = 2048;
-    directionalLight.shadow.camera.near = 0.5;
-    directionalLight.shadow.camera.far = 500;
-    directionalLight.shadow.camera.left = -100;
-    directionalLight.shadow.camera.right = 100;
-    directionalLight.shadow.camera.top = 100;
-    directionalLight.shadow.camera.bottom = -100;
     this.scene.add(directionalLight);
 
     this._initializePopupElement(); // Initialize popup div
@@ -327,7 +300,7 @@ export class MapVisualizer {
     this._setupHoverListeners(); // NEW: Add mouse move/leave listeners
 
     console.log(
-      'MapVisualizer: Three.js scene initialized within custom layer with enhanced quality settings.'
+      'MapVisualizer: Three.js scene initialized within custom layer.'
     );
     // At this point, the library is ready. Visualizations will be added via public methods.
   }
@@ -447,10 +420,32 @@ export class MapVisualizer {
   private _updateAllAnimations(deltaTime: number): void {
     if (this.animatedParticles.length === 0) return;
     const defaultAnimationSpeedFactor = 0.0001;
+    const currentTime = performance.now();
+    
     this.animatedParticles.forEach((p) => {
+      // Check if particle should start animating based on its delay
+      if (!p.hasStarted) {
+        if (!p.animationStartTime) {
+          p.animationStartTime = currentTime + p.startDelay;
+        }
+        if (currentTime >= p.animationStartTime) {
+          p.hasStarted = true;
+        } else {
+          // Particle hasn't started yet, keep it invisible/at start
+          return;
+        }
+      }
+      
       const speedFactor = p.animationSpeed || defaultAnimationSpeedFactor;
       p.progress += speedFactor * deltaTime;
-      if (p.progress > 1) p.progress = 0;
+      if (p.progress > 1) {
+        p.progress = 0;
+        // Reset start time for next cycle with a new random delay
+        p.animationStartTime = currentTime + Math.random() * 3000; // 0-3 second delay for next cycle
+        p.hasStarted = false;
+        return;
+      }
+      
       const segmentStartProgress = p.progress;
       const segmentEndProgress = Math.min(
         p.progress + p.particleLengthOnCurve,
@@ -691,12 +686,14 @@ export class MapVisualizer {
             line: particleLine,
             geometry: particleGeometry,
             material: particleMaterial,
-            progress: Math.random(),
+            progress: 0, // Start all particles at beginning
             particleLengthOnCurve: particleSegmentLength / curve.getLength(),
             animationSpeed:
               opts.animationSpeed !== undefined
                 ? opts.animationSpeed
                 : defaultAnimationSpeed,
+            startDelay: Math.random() * 5000, // Random delay between 0-5 seconds
+            hasStarted: false, // Track if animation has started
           });
         }
 
@@ -2775,7 +2772,7 @@ export class MapVisualizer {
     } = {} as any;
 
     const zOffset = options.baseZOffset !== undefined ? options.baseZOffset : 1;
-    const diskSegments = 64; // Increased from 32 for much smoother circles
+    const diskSegments = 64;
     const height = options.height !== undefined ? options.height : 0;
 
     // Main fill
@@ -2790,15 +2787,13 @@ export class MapVisualizer {
     } else {
       fillGeometry = new THREE.CircleGeometry(options.radius, diskSegments);
     }
-    const fillMaterial = new THREE.MeshLambertMaterial({
+    const fillMaterial = new THREE.MeshBasicMaterial({
       color: options.fillColor,
       side: THREE.DoubleSide,
       opacity: options.fillOpacity,
       transparent: options.fillOpacity < 1.0,
     });
     const fillMesh = new THREE.Mesh(fillGeometry, fillMaterial);
-    fillMesh.castShadow = true;
-    fillMesh.receiveShadow = true;
     if (height > 0) {
       fillMesh.position.set(
         options.worldPosition.x,
@@ -2863,7 +2858,7 @@ export class MapVisualizer {
         innerDiscRadius,
         diskSegments
       );
-      const innerDiscMaterial = new THREE.MeshLambertMaterial({
+      const innerDiscMaterial = new THREE.MeshBasicMaterial({
         color: innerDiscColor,
         side: THREE.DoubleSide,
         opacity: innerDiscOpacity,
@@ -2874,8 +2869,6 @@ export class MapVisualizer {
         innerDiscGeometry,
         innerDiscMaterial
       );
-      innerDiscMesh.castShadow = true;
-      innerDiscMesh.receiveShadow = true;
       innerDiscMesh.position.set(
         options.worldPosition.x,
         options.worldPosition.y,
