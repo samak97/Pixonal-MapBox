@@ -30,6 +30,10 @@ export interface TripData {
   // Individual disc radius properties for fine-grained control
   originDiskRadius?: number; // Radius for origin disc (overrides global diskRadius)
   destinationDiskRadius?: number; // Radius for destination disc (overrides global diskRadius)
+  // Data value and name attributes
+  value?: number; // Numeric value associated with the trip (e.g., passenger count, distance, cost)
+  value_name_ar?: string; // Arabic name/label for the value (e.g., "الركاب", "المسافة (كم)", "التكلفة (ريال)")
+  value_name_en?: string; // English name/label for the value (e.g., "Passengers", "Distance (km)", "Cost ($)")
   // The following properties were too specific and better handled by options
   // animatedParticle: true, // This was a literal type, not flexible
   // particleColor: 0xffffff,

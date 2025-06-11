@@ -2186,8 +2186,6 @@ export class MapVisualizer {
       case 'LOCATION_MARKER':
         const locData = target.data as LocationMarkerData;
         const locOpts = componentOpts as LocationMarkerOptions;
-        // Default title/header
-        content = `<b>${locData.name || 'Location'}</b>`;
 
         if (
           locOpts.popupContent &&
@@ -2205,23 +2203,26 @@ export class MapVisualizer {
           locOpts.popupDisplayProperties &&
           locOpts.popupDisplayProperties.length > 0
         ) {
+          // Start with empty content when custom properties are specified
+          content = '';
           locOpts.popupDisplayProperties.forEach((key) => {
+            // Check if key is a property name or a literal string
             if (Object.prototype.hasOwnProperty.call(locData, key)) {
-              content += `<br>${formatPropertyName(key)}: ${
-                (locData as any)[key]
-              }`;
+              content += content ? `<br>${(locData as any)[key]}` : `${(locData as any)[key]}`;
             } else if (
               locData.properties &&
               Object.prototype.hasOwnProperty.call(locData.properties, key)
             ) {
               // Check in nested 'properties' object as well for LocationMarkerData
-              content += `<br>${formatPropertyName(key)}: ${
-                locData.properties[key]
-              }`;
+              content += content ? `<br>${locData.properties[key]}` : `${locData.properties[key]}`;
+            } else {
+              // If key is not a property name, treat it as a literal string to display
+              content += content ? `<br>${key}` : `${key}`;
             }
           });
         } else {
           // Fallback to default basic info if no custom function or properties list
+          content = `<b>${locData.name || 'Location'}</b>`;
           content += `<br>Lat: ${locData.coordinates.lat.toFixed(
             4
           )}, Lng: ${locData.coordinates.lng.toFixed(4)}`;
@@ -2231,29 +2232,26 @@ export class MapVisualizer {
       case 'TRIP_ORIGIN':
         const originTripData = target.data as TripData;
         const tripOptsOrigin = componentOpts as TripLinesOptions;
-        content = `<b>Origin: ${originTripData.originName || 'N/A'}</b>`;
 
         if (
           tripOptsOrigin.popupDisplayProperties &&
           tripOptsOrigin.popupDisplayProperties.length > 0
         ) {
+          // Start with empty content when custom properties are specified
+          content = '';
           tripOptsOrigin.popupDisplayProperties.forEach((key) => {
+            // Check if key is a property name or a literal string
             if (Object.prototype.hasOwnProperty.call(originTripData, key)) {
-              content += `<br>${formatPropertyName(key)}: ${
-                (originTripData as any)[key]
-              }`;
+              content += content ? `<br>${(originTripData as any)[key]}` : `${(originTripData as any)[key]}`;
+            } else {
+              // If key is not a property name, treat it as a literal string to display
+              content += content ? `<br>${key}` : `${key}`;
             }
           });
         } else {
+          // Fallback content when no custom properties specified
+          content = `<b>Origin: ${originTripData.originName || 'N/A'}</b>`;
           content += `<br>Trip ID: ${originTripData.id}`;
-        }
-        // Add LngLat for origin if no custom properties
-        if (
-          !(
-            tripOptsOrigin.popupDisplayProperties &&
-            tripOptsOrigin.popupDisplayProperties.length > 0
-          )
-        ) {
           content += `<br>Lat: ${originTripData.origin.lat.toFixed(
             4
           )}, Lng: ${originTripData.origin.lng.toFixed(4)}`;
@@ -2262,31 +2260,28 @@ export class MapVisualizer {
       case 'TRIP_DESTINATION':
         const destTripData = target.data as TripData;
         const tripOptsDest = componentOpts as TripLinesOptions;
-        content = `<b>Destination: ${
-          destTripData.destinationName || 'N/A'
-        }</b>`;
 
         if (
           tripOptsDest.popupDisplayProperties &&
           tripOptsDest.popupDisplayProperties.length > 0
         ) {
+          // Start with empty content when custom properties are specified
+          content = '';
           tripOptsDest.popupDisplayProperties.forEach((key) => {
+            // Check if key is a property name or a literal string
             if (Object.prototype.hasOwnProperty.call(destTripData, key)) {
-              content += `<br>${formatPropertyName(key)}: ${
-                (destTripData as any)[key]
-              }`;
+              content += content ? `<br>${(destTripData as any)[key]}` : `${(destTripData as any)[key]}`;
+            } else {
+              // If key is not a property name, treat it as a literal string to display
+              content += content ? `<br>${key}` : `${key}`;
             }
           });
         } else {
+          // Fallback content when no custom properties specified
+          content = `<b>Destination: ${
+            destTripData.destinationName || 'N/A'
+          }</b>`;
           content += `<br>Trip ID: ${destTripData.id}`;
-        }
-        // Add LngLat for destination if no custom properties
-        if (
-          !(
-            tripOptsDest.popupDisplayProperties &&
-            tripOptsDest.popupDisplayProperties.length > 0
-          )
-        ) {
           content += `<br>Lat: ${destTripData.destination.lat.toFixed(
             4
           )}, Lng: ${destTripData.destination.lng.toFixed(4)}`;
@@ -2295,7 +2290,6 @@ export class MapVisualizer {
       case 'POLYGON_AREA':
         const polygonData = target.data as PolygonData;
         const polygonOpts = componentOpts as PolygonAreasOptions;
-        content = `<b>${polygonData.name || 'Polygon Area'}</b>`;
 
         if (
           polygonOpts.popupContent &&
@@ -2310,23 +2304,26 @@ export class MapVisualizer {
           polygonOpts.popupDisplayProperties &&
           polygonOpts.popupDisplayProperties.length > 0
         ) {
+          // Start with empty content when custom properties are specified
+          content = '';
           polygonOpts.popupDisplayProperties.forEach((key) => {
+            // Check if key is a property name or a literal string
             if (Object.prototype.hasOwnProperty.call(polygonData, key)) {
-              content += `<br>${formatPropertyName(key)}: ${
-                (polygonData as any)[key]
-              }`;
+              content += content ? `<br>${(polygonData as any)[key]}` : `${(polygonData as any)[key]}`;
             } else if (
               polygonData.properties &&
               Object.prototype.hasOwnProperty.call(polygonData.properties, key)
             ) {
               // Check in nested 'properties' object as well
-              content += `<br>${formatPropertyName(key)}: ${
-                polygonData.properties[key]
-              }`;
+              content += content ? `<br>${polygonData.properties[key]}` : `${polygonData.properties[key]}`;
+            } else {
+              // If key is not a property name, treat it as a literal string to display
+              content += content ? `<br>${key}` : `${key}`;
             }
           });
         } else {
           // Fallback to default basic info if no custom function or properties list
+          content = `<b>${polygonData.name || 'Polygon Area'}</b>`;
           content += `<br>Value: ${polygonData.value.toFixed(3)}`;
           if (polygonData.id !== undefined)
             content += `<br>ID: ${polygonData.id}`;
