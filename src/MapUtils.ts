@@ -13,6 +13,19 @@ export default class MapUtils {
   // Static property to hold the reference point
   public static startPoint: IStartPoint;
 
+  // --- NEW: Helper method to format numbers with commas ---
+  static _formatNumberWithCommas(num: number): string {
+    if (isNaN(num) || num === null || num === undefined) {
+      return '0';
+    }
+    
+    // Convert to string and add commas
+    return Math.abs(num).toLocaleString('en-US', {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2
+    });
+  }
+
   /**
    * Takes a range of values and scales them to a new range.
    * Can be used to scale map values for disk radius, height, etc.
