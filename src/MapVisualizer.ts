@@ -284,7 +284,6 @@ export class MapVisualizer {
       antialias: true,
       alpha: true, // Ensure transparency against map
       powerPreference: 'high-performance',
-      precision: 'highp',
     });
     this.renderer.autoClear = false; // We manage clearing
 
