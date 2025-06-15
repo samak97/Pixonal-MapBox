@@ -373,10 +373,7 @@ export class MapVisualizer {
     // Update lastProjectionMatrix for click handling
     this.lastProjectionMatrix.copy(this.camera.projectionMatrix); // Store for raycasting
 
-    // Billboard clickable objects (e.g., plates for markers)
-    this.allClickableObjects.forEach((plate) => {
-      if (this.camera) plate.lookAt(this.camera.position);
-    });
+    // Note: Clickable objects no longer need billboarding since we use spheres instead of planes
 
     this._updatePopupPosition(); // Update popup position based on active target
 
@@ -2920,9 +2917,13 @@ export class MapVisualizer {
     // Clickable Plate
     if (options.isClickable) {
       const clickPlateRadius = options.radius * options.clickPlateSizeFactor;
-      const clickPlateGeometry = new THREE.PlaneGeometry(
-        clickPlateRadius * 2,
-        clickPlateRadius * 2
+      
+      // Use SphereGeometry instead of PlaneGeometry for better raycast detection at all angles
+      // A sphere will always have a surface facing the camera regardless of orientation
+      const clickPlateGeometry = new THREE.SphereGeometry(
+        clickPlateRadius,
+        16, // widthSegments - reduced for performance
+        16  // heightSegments - reduced for performance
       );
       const clickPlateMaterial = new THREE.MeshBasicMaterial({
         transparent: true,
@@ -2938,12 +2939,11 @@ export class MapVisualizer {
         clickablePlateMesh.position.set(
           options.worldPosition.x,
           options.worldPosition.y,
-          options.worldPosition.z + zOffset + height + 0.1
+          options.worldPosition.z + zOffset + height + clickPlateRadius * 0.5 // Adjust position to account for sphere radius
         );
       } else {
         clickablePlateMesh.position.copy(fillMesh.position);
-        clickablePlateMesh.rotation.copy(fillMesh.rotation);
-        clickablePlateMesh.position.z += 0.1;
+        clickablePlateMesh.position.z += clickPlateRadius * 0.5; // Adjust for sphere radius
       }
       clickablePlateMesh.userData = {
         ...options.userDataForClickPlate,
