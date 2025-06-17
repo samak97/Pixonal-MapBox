@@ -2782,7 +2782,7 @@ export class MapVisualizer {
     }
     const fillMaterial = new THREE.MeshBasicMaterial({
       color: options.fillColor,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide,
       opacity: options.fillOpacity,
       transparent: options.fillOpacity < 1.0,
     });
