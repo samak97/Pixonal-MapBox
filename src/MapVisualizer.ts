@@ -2500,7 +2500,7 @@ export class MapVisualizer {
       };
     }
 
-    this.map.easeTo({
+    this.map.flyTo({
       center: [targetView.center.lng, targetView.center.lat],
       zoom: targetView.zoom,
       pitch: targetView.pitch,
